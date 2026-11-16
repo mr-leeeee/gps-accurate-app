@@ -103,6 +103,41 @@ export function openRealdex(target: NavigationTarget) {
 }
 
 /**
+ * Realdex 검색에 적합한 주소 추출 (행정구역 제거, 도로명+번지 중심)
+ * 예: "인천광역시 서구 검단동 검단로744번1길" → "검단동 검단로744번1길"
+ */
+function extractRealdexAddress(address: string): string {
+  if (!address) return '';
+  const parts = address.trim().split(/\s+/).filter(Boolean);
+  // 동/읍/면 찾기
+  const dongIdx = parts.findIndex(p => /[동읍면]$/.test(p));
+  // 시/구/군 찾기
+  const sigunguIdx = parts.findIndex(p => /[시구군]$/.test(p) && !/[도광역시]$/.test(p));
+  // 로/길 찾기
+  const roadIdx = parts.findIndex(p => /[로길]$/.test(p));
+
+  // 도로명 다음 토큰이 번지(숫자+번지/호)면 포함할 끝 인덱스 계산
+  const roadEndIdx = (roadIdx >= 0 && roadIdx + 1 < parts.length && /^\d+/.test(parts[roadIdx + 1]))
+    ? roadIdx + 1
+    : roadIdx;
+
+  if (dongIdx >= 0 && roadIdx >= 0 && dongIdx < roadIdx) {
+    // 동이 있고 도로명 뒤에 있으면 동부터 도로명(번지 포함)까지
+    return parts.slice(dongIdx, roadEndIdx + 1).join(' ');
+  }
+  if (sigunguIdx >= 0 && roadIdx >= 0 && sigunguIdx < roadIdx) {
+    // 동은 없지만 구/군이 있고 도로명 뒤에 있으면 구/군부터 도로명(번지 포함)까지
+    return parts.slice(sigunguIdx, roadEndIdx + 1).join(' ');
+  }
+  if (roadIdx >= 0) {
+    // 도로명(번지 포함)부터 끝까지
+    return parts.slice(roadIdx, roadEndIdx + 1).join(' ');
+  }
+  // 폴백: 뒤쪽 2토큰
+  return parts.slice(-2).join(' ');
+}
+
+/**
  * 주소를 클립보드에 넣고 Realdex 지도를 연다. 복사 성공 여부를 반환한다.
  *
  * 순서가 중요하다. 브라우저로 전환되면 원본 탭이 백그라운드로 내려가 클립보드
@@ -112,7 +147,8 @@ export async function openRealdexWithAddress(target: NavigationTarget): Promise<
   let copied = false;
   if (target.address) {
     try {
-      await navigator.clipboard.writeText(target.address);
+      const realdexAddress = extractRealdexAddress(target.address);
+      await navigator.clipboard.writeText(realdexAddress);
       copied = true;
     } catch (err) {
       logger.warn('Failed to copy address for Realdex', err);
@@ -121,6 +157,8 @@ export async function openRealdexWithAddress(target: NavigationTarget): Promise<
   openRealdex(target);
   return copied;
 }
+
+export { extractRealdexAddress };
 
 /**
  * 공급자에 따라 길안내 실행

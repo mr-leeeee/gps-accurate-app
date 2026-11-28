@@ -21,6 +21,7 @@ export interface SavedPlace {
   timestamp: number;       // 저장된 시각 (ms)
   memo?: string;
   tags?: string[];
+  isFavorite?: boolean;     // 전체화면 '내 장소' 버튼판에 표시할지 여부
 }
 
 /** 휴지통에 옮겨진 장소 (복원 가능) */

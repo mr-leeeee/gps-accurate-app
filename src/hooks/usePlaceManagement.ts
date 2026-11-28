@@ -4,6 +4,7 @@ import {
   getSavedPlaces,
   savePlace,
   updatePlace,
+  toggleFavorite,
   deletePlace,
   clearAllPlaces,
   getTrash,
@@ -49,6 +50,7 @@ interface UsePlaceManagementReturn {
   handleCopyCurrentLocation: (currentLocation: LocationData) => Promise<void>;
   handleOpenRealdex: (currentLocation: LocationData) => void;
   handleNavigatePlace: (place: SavedPlace) => void;
+  handleToggleFavorite: (id: string) => void;
   handleSharePlace: (place: SavedPlace) => Promise<void>;
   handleAddCustomPlace: (place: SavedPlace) => void;
   handleRouteToPlace: (place: SavedPlace, currentLocation: LocationData) => Promise<void>;
@@ -248,16 +250,21 @@ export function usePlaceManagement({ showToast }: UsePlaceManagementProps): UseP
 
   const handleOpenRealdex = useCallback(
     async (currentLocation: LocationData) => {
-      const copied = await openRealdexWithAddress({
+      const target = {
         name: '현재 측정 위치',
         latitude: currentLocation.latitude,
         longitude: currentLocation.longitude,
         address: currentLocation.address,
-      });
+      };
+      // 디버그: 주소 확인
+      console.log('Realdex target:', target);
+      const copied = await openRealdexWithAddress(target);
       if (copied) {
         setIsRealdexCopied(true);
         showToast('주소가 복사됐습니다. Realdex 지도에서 붙여넣으면 해당 단지로 이동합니다.');
         setTimeout(() => setIsRealdexCopied(false), 4000);
+      } else {
+        showToast('주소 복사 실패. Realdex에서 직접 검색해 주세요.');
       }
     },
     [showToast]
@@ -265,6 +272,10 @@ export function usePlaceManagement({ showToast }: UsePlaceManagementProps): UseP
 
   const handleNavigatePlace = useCallback((place: SavedPlace) => {
     setNavigatingPlace(place);
+  }, []);
+
+  const handleToggleFavorite = useCallback((id: string) => {
+    setSavedPlaces(toggleFavorite(id));
   }, []);
 
   const handleSharePlace = useCallback(async (place: SavedPlace) => {
@@ -349,6 +360,7 @@ export function usePlaceManagement({ showToast }: UsePlaceManagementProps): UseP
     handleCopyCurrentLocation,
     handleOpenRealdex,
     handleNavigatePlace,
+    handleToggleFavorite,
     handleSharePlace,
     handleAddCustomPlace,
     handleRouteToPlace,

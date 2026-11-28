@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import L from 'leaflet';
 import type { LocationData, SavedPlace } from '../types/location';
 import { type TileLayerConfig } from '../constants';
-import { X, Map, Satellite, Maximize2, Minimize2, Crosshair, Compass, Menu, Navigation } from 'lucide-react';
+import { X, Map, Satellite, Maximize2, Minimize2, Crosshair, Compass, Menu, Star } from 'lucide-react';
 
 interface MapViewerProps {
   currentLocation: LocationData | null;
@@ -14,7 +14,7 @@ interface MapViewerProps {
   isLiveTracking?: boolean;
   onToggleLiveTracking?: () => void;
   onSelectPlace?: (place: SavedPlace) => void;
-  onNavigatePlace?: (place: SavedPlace) => void;
+  onOpenFavorites?: () => void;
   onClearRoute?: () => void;
 }
 
@@ -28,7 +28,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
   isLiveTracking = false,
   onToggleLiveTracking,
   onSelectPlace,
-  onNavigatePlace,
+  onOpenFavorites,
   onClearRoute,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -468,34 +468,23 @@ export const MapViewer: React.FC<MapViewerProps> = ({
               </div>
             </div>
 
-            {/* 저장된 장소 — 탭하면 앱 선택 모달로 연결 */}
+            {/* 즐겨찾기 전체화면 버튼판으로 진입 */}
             <div className="pt-2 border-t border-slate-700/70">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-1 pb-1.5">
-                내 장소 ({savedPlaces.length})
-              </p>
-              {savedPlaces.length === 0 ? (
-                <p className="px-1 py-2 text-[11px] text-slate-500">저장된 장소가 없습니다.</p>
-              ) : (
-                <div className="space-y-1">
-                  {savedPlaces.map((place) => (
-                    <button
-                      key={place.id}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        onNavigatePlace?.(place);
-                      }}
-                      className="w-full min-h-[44px] flex items-center gap-2 px-2 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-700 text-left transition active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <Navigation className="w-3.5 h-3.5 text-blue-400 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-100">
-                        {place.customName}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  onOpenFavorites?.();
+                }}
+                className="w-full min-h-[48px] flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-100 transition active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <Star className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                <span className="flex-1 text-left text-xs font-bold">내 장소</span>
+                <span className="text-[10px] text-slate-300">
+                  {savedPlaces.filter((place) => place.isFavorite).length}개
+                </span>
+              </button>
             </div>
           </div>
         </>

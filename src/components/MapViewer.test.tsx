@@ -69,28 +69,28 @@ const tileConfig: TileLayerConfig = {
 describe('MapViewer 빠른 메뉴', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('버튼을 누르면 저장 장소가 펼쳐지고, 장소를 누르면 네비 모달로 연결된다', () => {
-    const onNavigatePlace = vi.fn();
+  it('버튼을 누르면 메뉴가 펼쳐지고, 내 장소 버튼이 전체화면을 연다', () => {
+    const onOpenFavorites = vi.fn();
     render(
       <MapViewer
         currentLocation={currentLocation}
         savedPlaces={[place]}
         selectedPlace={null}
         tileConfig={tileConfig}
-        onNavigatePlace={onNavigatePlace}
+        onOpenFavorites={onOpenFavorites}
       />
     );
 
     const fab = screen.getByRole('button', { name: '지도 메뉴 열기' });
     expect(fab.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText('우리집 주차장')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
 
     fireEvent.click(fab);
     expect(fab.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(screen.getByRole('menuitem', { name: '우리집 주차장' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /내 장소/ }));
 
-    expect(onNavigatePlace).toHaveBeenCalledWith(place);
-    expect(screen.queryByText('우리집 주차장')).toBeNull();
+    expect(onOpenFavorites).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('ESC를 누르면 메뉴가 닫힌다', () => {

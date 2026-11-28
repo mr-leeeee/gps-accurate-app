@@ -92,6 +92,22 @@ export function updatePlace(
 }
 
 /**
+ * 즐겨찾기 토글 — 장소 자체는 삭제하지 않는다
+ */
+export function toggleFavorite(id: string): SavedPlace[] {
+  try {
+    const current = getSavedPlaces();
+    const updated = current.map((item) =>
+      item.id === id ? { ...item, isFavorite: !item.isFavorite } : item
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    return updated;
+  } catch {
+    throw new StorageError('즐겨찾기 설정에 실패했습니다.');
+  }
+}
+
+/**
  * 장소 삭제 (휴지통으로 이동 — 복원 가능)
  */
 export function deletePlace(id: string): SavedPlace[] {

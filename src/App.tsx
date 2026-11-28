@@ -17,6 +17,7 @@ import { CurrentLocationCard } from './components/CurrentLocationCard';
 import { PlaceList } from './components/PlaceList';
 import { EditModal } from './components/EditModal';
 import { NavigationModal } from './components/NavigationModal';
+import { FavoritesModal } from './components/FavoritesModal';
 import { RouteOptimizeModal } from './components/RouteOptimizeModal';
 import { AddAddressModal } from './components/AddAddressModal';
 import { TestLocationPanel } from './components/TestLocationPanel';
@@ -79,6 +80,7 @@ export const App: React.FC = () => {
     handleCopyCurrentLocation,
     handleOpenRealdex,
     handleNavigatePlace,
+    handleToggleFavorite,
     handleSharePlace,
     handleAddCustomPlace,
     handleRouteToPlace,
@@ -86,6 +88,7 @@ export const App: React.FC = () => {
   } = usePlaceManagement({ showToast });
 
   // 모달 상태
+  const [isFavoritesModalOpen, setIsFavoritesModalOpen] = useState<boolean>(false);
   const [isRouteModalOpen, setIsRouteModalOpen] = useState<boolean>(false);
   const [isAddAddressModalOpen, setIsAddAddressModalOpen] = useState<boolean>(false);
   const [isTrashModalOpen, setIsTrashModalOpen] = useState<boolean>(false);
@@ -226,7 +229,7 @@ export const App: React.FC = () => {
               showToast(`지도에서 [${place.customName}]을 선택했습니다.`);
             }}
             onClearRoute={handleClearRoute}
-            onNavigatePlace={handleNavigatePlace}
+            onOpenFavorites={() => setIsFavoritesModalOpen(true)}
           />
 
           {/* 현재 위치 측정 & 저장 카드 */}
@@ -302,6 +305,18 @@ export const App: React.FC = () => {
         place={navigatingPlace}
         isOpen={!!navigatingPlace}
         onClose={() => setNavigatingPlace(null)}
+      />
+
+      {/* 모달 2-1: 전체화면 '내 장소' 즐겨찾기 버튼판 */}
+      <FavoritesModal
+        isOpen={isFavoritesModalOpen}
+        places={savedPlaces}
+        onClose={() => setIsFavoritesModalOpen(false)}
+        onNavigate={(place) => {
+          setIsFavoritesModalOpen(false);
+          handleNavigatePlace(place);
+        }}
+        onToggleFavorite={handleToggleFavorite}
       />
 
       {/* 모달 3: 최적 동선 및 도로 주행거리 계산 모달 */}

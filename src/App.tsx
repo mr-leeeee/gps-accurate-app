@@ -226,6 +226,7 @@ export const App: React.FC = () => {
               showToast(`지도에서 [${place.customName}]을 선택했습니다.`);
             }}
             onClearRoute={handleClearRoute}
+            onNavigatePlace={handleNavigatePlace}
           />
 
           {/* 현재 위치 측정 & 저장 카드 */}

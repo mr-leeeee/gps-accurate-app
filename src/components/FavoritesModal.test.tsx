@@ -52,6 +52,17 @@ describe('FavoritesModal', () => {
     expect(defaultProps.onToggleFavorite).toHaveBeenCalledWith('place-1');
   });
 
+  it('닫았다가 다시 열면 편집 모드가 초기화된다', () => {
+    const { rerender } = render(<FavoritesModal {...defaultProps} />);
+    fireEvent.click(screen.getByRole('button', { name: '편집' }));
+    expect(screen.getByRole('button', { name: '완료' })).toBeDefined();
+
+    rerender(<FavoritesModal {...defaultProps} isOpen={false} />);
+    rerender(<FavoritesModal {...defaultProps} />);
+
+    expect(screen.getByRole('button', { name: '편집' })).toBeDefined();
+  });
+
   it('+ 버튼으로 저장된 장소를 즐겨찾기에 추가한다', () => {
     render(<FavoritesModal {...defaultProps} />);
 

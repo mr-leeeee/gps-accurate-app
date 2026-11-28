@@ -20,6 +20,13 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
 
+  // 다시 열 때 편집/추가 모드가 남아 있지 않도록 초기화
+  useEffect(() => {
+    if (!isOpen) return;
+    setIsEditing(false);
+    setIsAdding(false);
+  }, [isOpen]);
+
   // 열기 전 포커스로 복귀
   useEffect(() => {
     if (!isOpen) return;

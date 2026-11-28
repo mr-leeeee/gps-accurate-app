@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import {
   MapPin,
   Smartphone,
@@ -96,6 +97,38 @@ export const App: React.FC = () => {
   const [showGuideModal, setShowGuideModal] = useState<boolean>(false);
   const [showInfoModal, setShowInfoModal] = useState<boolean>(false);
   const [isMobileFrame, setIsMobileFrame] = useState<boolean>(true);
+
+  // 안드로이드 하드웨어 백버튼: 열려 있는 가장 위 레이어부터 닫는다
+  useEffect(() => {
+    let listener: { remove: () => void } | null = null;
+
+    CapacitorApp.addListener('backButton', () => {
+      if (isFavoritesModalOpen) setIsFavoritesModalOpen(false);
+      else if (navigatingPlace) setNavigatingPlace(null);
+      else if (editingPlace) setEditingPlace(null);
+      else if (isRouteModalOpen) setIsRouteModalOpen(false);
+      else if (isAddAddressModalOpen) setIsAddAddressModalOpen(false);
+      else if (isTrashModalOpen) setIsTrashModalOpen(false);
+      else if (isVWorldKeyModalOpen) setIsVWorldKeyModalOpen(false);
+      else if (showGuideModal) setShowGuideModal(false);
+      else if (showInfoModal) setShowInfoModal(false);
+      else CapacitorApp.exitApp();
+    }).then((handle) => { listener = handle; });
+
+    return () => listener?.remove();
+  }, [
+    isFavoritesModalOpen,
+    navigatingPlace,
+    editingPlace,
+    isRouteModalOpen,
+    isAddAddressModalOpen,
+    isTrashModalOpen,
+    isVWorldKeyModalOpen,
+    showGuideModal,
+    showInfoModal,
+    setNavigatingPlace,
+    setEditingPlace,
+  ]);
 
   const {
     record: vWorldKeyRecord,

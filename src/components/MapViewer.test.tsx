@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import L from 'leaflet';
 import { MapViewer } from './MapViewer';
 import type { SavedPlace, LocationData } from '../types/location';
 import type { TileLayerConfig } from '../constants';
@@ -10,7 +9,6 @@ vi.mock('leaflet', () => {
     addTo: vi.fn(() => layer),
     addLayer: vi.fn(),
     clearLayers: vi.fn(),
-    setOpacity: vi.fn(() => layer),
     remove: vi.fn(),
     bindPopup: vi.fn(() => layer),
     getBounds: vi.fn(() => ({})),
@@ -117,7 +115,7 @@ describe('MapViewer 빠른 메뉴', () => {
     expect(container.style.transform).toContain('scale(1.45)');
   });
 
-  it('레이어가 지도 → 위성 → 겹침 → 지도 순으로 전환된다', () => {
+  it('레이어가 지도 → 위성 → 지도 순으로 전환된다', () => {
     render(
       <MapViewer
         currentLocation={currentLocation}
@@ -133,12 +131,6 @@ describe('MapViewer 빠른 메뉴', () => {
     };
 
     pickLayer('위성');
-    pickLayer('겹침');
-
-    expect(
-      vi.mocked(L.tileLayer).mock.calls.some(([url]) => String(url).includes('voyager_only_labels'))
-    ).toBe(true);
-
     pickLayer('지도');
 
     fireEvent.click(screen.getByRole('button', { name: '지도 메뉴 열기' }));

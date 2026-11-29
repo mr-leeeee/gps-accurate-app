@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import L from 'leaflet';
 import type { LocationData, SavedPlace } from '../types/location';
 import { type TileLayerConfig } from '../constants';
-import { X, Map, Satellite, Maximize2, Minimize2, Crosshair, Compass, Menu, Star, Layers } from 'lucide-react';
+import { X, Map, Satellite, Maximize2, Minimize2, Crosshair, Compass, Menu, Star } from 'lucide-react';
 
 interface MapViewerProps {
   currentLocation: LocationData | null;
@@ -40,8 +40,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
   const routePolylineRef = useRef<L.Polyline | null>(null);
   const baseLayerRef = useRef<L.TileLayer | null>(null);
   const satelliteLayerRef = useRef<L.TileLayer | null>(null);
-  const labelLayerRef = useRef<L.TileLayer | null>(null);
-  const [layerMode, setLayerMode] = useState<'map' | 'satellite' | 'hybrid'>('map');
+  const [isSatellite, setIsSatellite] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isHeadingUp, setIsHeadingUp] = useState<boolean>(false);
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
@@ -121,16 +120,6 @@ export const MapViewer: React.FC<MapViewerProps> = ({
       }
     );
 
-    // Tmap 스타일 하이브리드용 라벨 전용 타일 (투명 배경, 도로명·지명만 표시)
-    labelLayerRef.current = L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',
-      {
-        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-        maxZoom: 19,
-        zIndex: 3,
-      }
-    );
-
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     placesLayerRef.current = L.layerGroup().addTo(map);
@@ -170,35 +159,21 @@ export const MapViewer: React.FC<MapViewerProps> = ({
 
     const base = baseLayerRef.current;
     const satellite = satelliteLayerRef.current;
-    const labels = labelLayerRef.current;
+    if (!base || !satellite) return;
 
-    if (!base || !satellite || !labels) return;
     map.removeLayer(base);
     map.removeLayer(satellite);
-    map.removeLayer(labels);
 
-    // 지도는 항상 원본 불투명도 유지, 투명도 조작은 위성에만 적용
-    if (layerMode === 'map') {
-      base.addTo(map);
-    } else if (layerMode === 'satellite') {
+    if (isSatellite) {
       satellite.addTo(map);
-      // Leaflet은 지도에 붙기 전 setOpacity를 무시하므로 addTo 뒤에 적용해야 한다
-      satellite.setOpacity(1);
     } else {
-      // 겹침 모드: 원본 지도 위에 위성 사진을 80% 투명(불투명도 20%)하게 덮고,
-      // 라벨은 맨 위에 별도 레이어로 얹어 위성에 묻히지 않게 한다
       base.addTo(map);
-      satellite.addTo(map);
-      satellite.setOpacity(0.2);
-      labels.addTo(map);
     }
-  }, [layerMode, tileConfig]);
+  }, [isSatellite, tileConfig]);
 
   const toggleLayer = () => {
     if (!mapInstanceRef.current) return;
-    setLayerMode((prev) =>
-      prev === 'map' ? 'satellite' : prev === 'satellite' ? 'hybrid' : 'map'
-    );
+    setIsSatellite((prev) => !prev);
   };
 
   // 2. 현재 위치 및 오차 반경 원 업데이트
@@ -371,12 +346,9 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     setIsHeadingUp((prev) => !prev);
   };
 
-  const nextLayer =
-    layerMode === 'map'
-      ? { label: '위성', Icon: Satellite }
-      : layerMode === 'satellite'
-        ? { label: '겹침', Icon: Layers }
-        : { label: '지도', Icon: Map };
+  const nextLayer = isSatellite
+    ? { label: '지도', Icon: Map }
+    : { label: '위성', Icon: Satellite };
   const LayerIcon = nextLayer.Icon;
 
   return (
@@ -477,11 +449,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
                   role="menuitem"
                   onClick={() => { toggleLayer(); closeMenu(); }}
                   title={`${nextLayer.label} 모드로 전환`}
-                  className={`flex flex-col items-center justify-center gap-1 min-h-[56px] rounded-xl border transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    layerMode === 'hybrid'
-                      ? 'bg-blue-500/90 text-white border-blue-400'
-                      : 'bg-slate-800/80 text-slate-200 border-slate-700 hover:bg-slate-700'
-                  }`}
+                  className="flex flex-col items-center justify-center gap-1 min-h-[56px] rounded-xl bg-slate-800/80 text-slate-200 border border-slate-700 hover:bg-slate-700 transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <LayerIcon className="w-4 h-4" aria-hidden="true" />
                   <span className="text-[10px] font-semibold">{nextLayer.label}</span>

@@ -116,7 +116,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
       {
         attribution: 'Tiles © Esri — Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye',
         maxZoom: 22,
-        zIndex: 1,
+        zIndex: 2,
       }
     );
 
@@ -149,7 +149,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
       attribution: tileConfig.attribution,
       minZoom: tileConfig.minZoom,
       maxZoom: tileConfig.maxZoom,
-      zIndex: 2,
+      zIndex: 1,
     });
   }, [tileConfig]);
 
@@ -164,16 +164,18 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     map.removeLayer(base);
     map.removeLayer(satellite);
 
+    base.setOpacity(1);
+
     if (layerMode === 'map') {
-      base.setOpacity(1);
       base.addTo(map);
     } else if (layerMode === 'satellite') {
+      satellite.setOpacity(1);
       satellite.addTo(map);
     } else {
-      // 겹침 모드: 위성 사진 위에 도로명 지도를 반투명으로 덮는다
-      satellite.addTo(map);
-      base.setOpacity(0.55);
+      // 겹침 모드: 원본 지도 위에 위성 사진을 살짝 투명하게 덮는다
       base.addTo(map);
+      satellite.setOpacity(0.35);
+      satellite.addTo(map);
     }
   }, [layerMode, tileConfig]);
 

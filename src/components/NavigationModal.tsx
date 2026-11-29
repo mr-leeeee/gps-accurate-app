@@ -181,7 +181,7 @@ export const NavigationModal: React.FC<NavigationModalProps> = ({
                 R
               </div>
               <div className="text-left">
-                <span className="text-sm block">Realdex 지도 열기</span>
+                <span className="text-sm block">Realdex 실거래가 보기</span>
                 <span className="text-[11px] font-normal text-slate-400">
                   {realdexCopied ? '주소 복사됨 · 이 위치 주변 단지 표시' : '이 위치 주변 아파트 실거래가'}
                 </span>

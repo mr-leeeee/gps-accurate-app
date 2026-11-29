@@ -164,18 +164,19 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     map.removeLayer(base);
     map.removeLayer(satellite);
 
-    base.setOpacity(1);
-
+    // Leaflet은 지도에 붙기 전 setOpacity를 무시하므로 addTo 뒤에 적용해야 한다
     if (layerMode === 'map') {
       base.addTo(map);
+      base.setOpacity(1);
     } else if (layerMode === 'satellite') {
-      satellite.setOpacity(1);
       satellite.addTo(map);
+      satellite.setOpacity(1);
     } else {
       // 겹침 모드: 원본 지도 위에 위성 사진을 살짝 투명하게 덮는다
       base.addTo(map);
-      satellite.setOpacity(0.35);
+      base.setOpacity(1);
       satellite.addTo(map);
+      satellite.setOpacity(0.35);
     }
   }, [layerMode, tileConfig]);
 

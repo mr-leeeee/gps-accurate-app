@@ -40,6 +40,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
   const routePolylineRef = useRef<L.Polyline | null>(null);
   const baseLayerRef = useRef<L.TileLayer | null>(null);
   const satelliteLayerRef = useRef<L.TileLayer | null>(null);
+  const labelLayerRef = useRef<L.TileLayer | null>(null);
   const [layerMode, setLayerMode] = useState<'map' | 'satellite' | 'hybrid'>('map');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isHeadingUp, setIsHeadingUp] = useState<boolean>(false);
@@ -120,6 +121,16 @@ export const MapViewer: React.FC<MapViewerProps> = ({
       }
     );
 
+    // Tmap 스타일 하이브리드용 라벨 전용 타일 (투명 배경, 도로명·지명만 표시)
+    labelLayerRef.current = L.tileLayer(
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',
+      {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        maxZoom: 19,
+        zIndex: 3,
+      }
+    );
+
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     placesLayerRef.current = L.layerGroup().addTo(map);
@@ -159,10 +170,12 @@ export const MapViewer: React.FC<MapViewerProps> = ({
 
     const base = baseLayerRef.current;
     const satellite = satelliteLayerRef.current;
+    const labels = labelLayerRef.current;
 
-    if (!base || !satellite) return;
+    if (!base || !satellite || !labels) return;
     map.removeLayer(base);
     map.removeLayer(satellite);
+    map.removeLayer(labels);
 
     // 지도는 항상 원본 불투명도 유지, 투명도 조작은 위성에만 적용
     if (layerMode === 'map') {
@@ -172,10 +185,12 @@ export const MapViewer: React.FC<MapViewerProps> = ({
       // Leaflet은 지도에 붙기 전 setOpacity를 무시하므로 addTo 뒤에 적용해야 한다
       satellite.setOpacity(1);
     } else {
-      // 겹침 모드: 원본 지도 위에 위성 사진을 80% 투명(불투명도 20%)하게 덮는다
+      // 겹침 모드: 원본 지도 위에 위성 사진을 80% 투명(불투명도 20%)하게 덮고,
+      // 라벨은 맨 위에 별도 레이어로 얹어 위성에 묻히지 않게 한다
       base.addTo(map);
       satellite.addTo(map);
       satellite.setOpacity(0.2);
+      labels.addTo(map);
     }
   }, [layerMode, tileConfig]);
 

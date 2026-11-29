@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import L from 'leaflet';
 import { MapViewer } from './MapViewer';
 import type { SavedPlace, LocationData } from '../types/location';
 import type { TileLayerConfig } from '../constants';
@@ -133,6 +134,11 @@ describe('MapViewer 빠른 메뉴', () => {
 
     pickLayer('위성');
     pickLayer('겹침');
+
+    expect(
+      vi.mocked(L.tileLayer).mock.calls.some(([url]) => String(url).includes('voyager_only_labels'))
+    ).toBe(true);
+
     pickLayer('지도');
 
     fireEvent.click(screen.getByRole('button', { name: '지도 메뉴 열기' }));

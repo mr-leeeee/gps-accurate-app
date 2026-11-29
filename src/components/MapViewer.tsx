@@ -177,8 +177,16 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     const map = mapInstanceRef.current;
     if (!map || !currentLocation) return;
 
-    const { latitude, longitude, accuracy } = currentLocation;
+    const { latitude, longitude, accuracy, heading } = currentLocation;
     const latLng: L.LatLngExpression = [latitude, longitude];
+    const headingArrow =
+      heading !== null && heading !== undefined
+        ? `<div style="position:absolute; width:32px; height:32px; display:flex; align-items:center; justify-content:center; transform:rotate(${heading}deg);">
+             <svg width="18" height="18" viewBox="0 0 24 24" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5));">
+               <path d="M12 2 L19 22 L12 17 L5 22 Z" fill="#1d4ed8" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round" />
+             </svg>
+           </div>`
+        : '';
 
     if (currentMarkerRef.current) {
       map.removeLayer(currentMarkerRef.current);
@@ -191,13 +199,14 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     const pulseIcon = L.divIcon({
       className: 'custom-gps-icon',
       html: `
-        <div style="position: relative; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;">
-          <span style="position: absolute; width: 100%; height: 100%; background: rgba(59, 130, 246, 0.4); border-radius: 9999px; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></span>
+        <div style="position: relative; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">
+          <span style="position: absolute; width: 24px; height: 24px; background: rgba(59, 130, 246, 0.4); border-radius: 9999px; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></span>
+          ${headingArrow}
           <span style="position: relative; width: 14px; height: 14px; background: #2563eb; border: 2.5px solid #ffffff; border-radius: 9999px; box-shadow: 0 2px 6px rgba(0,0,0,0.3);"></span>
         </div>
       `,
-      iconSize: [24, 24],
-      iconAnchor: [12, 12],
+      iconSize: [32, 32],
+      iconAnchor: [16, 16],
     });
 
     currentMarkerRef.current = L.marker(latLng, { icon: pulseIcon }).addTo(map);
@@ -315,15 +324,17 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     const container = mapContainerRef.current;
     if (!map || !container) return;
 
+    container.style.transformOrigin = 'center center';
+    container.style.transition = 'transform 0.25s ease-out';
+
     // 헤딩업 모드이고 현재 위치에 heading이 있을 때만 회전
     if (isHeadingUp && currentLocation && currentLocation.heading !== null && currentLocation.heading !== undefined) {
       const heading = currentLocation.heading;
-      // Leaflet 맵 컨테이너를 CSS transform으로 회전
-      container.style.transform = `rotate(${-heading}deg)`;
-      container.style.transformOrigin = 'center center';
+      // 회전한 직사각형이 기존 뷰포트를 계속 덮도록 √2 이상 확대해 모서리 빈 공간 제거
+      container.style.transform = `rotate(${-heading}deg) scale(1.45)`;
     } else {
-      // 헤딩업 모드 끄기 - 회전 초기화
-      container.style.transform = 'rotate(0deg)';
+      // 헤딩업 모드 끄기 - 회전/확대 초기화
+      container.style.transform = 'rotate(0deg) scale(1)';
     }
   }, [isHeadingUp, currentLocation?.heading]);
 
@@ -340,7 +351,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
           : 'h-64 sm:h-72 rounded-2xl'
       } overflow-hidden shadow-lg border ${isFullscreen ? 'border-transparent' : 'border-slate-700/60'}`}
     >
-      <div ref={mapContainerRef} className="w-full h-full" />
+      <div ref={mapContainerRef} data-testid="map-container" className="w-full h-full" />
 
       {/* 경로 활성화 중일 때 안내 뱃지 및 경로 해제 버튼 */}
       {routeCoordinates && routeCoordinates.length > 0 && (
@@ -490,12 +501,21 @@ export const MapViewer: React.FC<MapViewerProps> = ({
         </>
       )}
 
-      {/* 헤딩업 모드일 때 나침반 표시 */}
-      {isHeadingUp && currentLocation && currentLocation.heading !== null && (
+      {/* 진행 방향 표시 (헤딩업 여부와 무관하게 heading이 있으면 노출) */}
+      {currentLocation && currentLocation.heading !== null && currentLocation.heading !== undefined && (
         <div className="absolute bottom-4 left-4 z-[400] bg-slate-900/90 backdrop-blur-md text-white px-3 py-2 rounded-lg shadow-lg border border-slate-700 flex items-center gap-2">
-          <Compass className="w-4 h-4 text-blue-400" />
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            style={{ transform: `rotate(${currentLocation.heading}deg)` }}
+          >
+            <path d="M12 2 L19 22 L12 17 L5 22 Z" fill="#60a5fa" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+          </svg>
           <span className="text-xs font-medium">
-            방위: {Math.round(currentLocation.heading)}°
+            진행 방향 {Math.round(currentLocation.heading)}°
+            {isHeadingUp && <span className="text-blue-300"> · 지도 회전 중</span>}
           </span>
         </div>
       )}

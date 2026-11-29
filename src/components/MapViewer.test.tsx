@@ -58,6 +58,8 @@ const currentLocation: LocationData = {
   timestamp: Date.now(),
 };
 
+const movingLocation: LocationData = { ...currentLocation, heading: 90 };
+
 const tileConfig: TileLayerConfig = {
   url: 'https://example.test/{z}/{x}/{y}.png',
   attribution: 'test',
@@ -91,6 +93,26 @@ describe('MapViewer 빠른 메뉴', () => {
 
     expect(onOpenFavorites).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('진행 방향을 표시하고 헤딩업 시 지도를 확대 회전해 빈 공간을 없앤다', () => {
+    render(
+      <MapViewer
+        currentLocation={movingLocation}
+        savedPlaces={[]}
+        selectedPlace={null}
+        tileConfig={tileConfig}
+      />
+    );
+
+    expect(screen.getByText(/진행 방향 90°/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: '지도 메뉴 열기' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '방향고정' }));
+
+    const container = screen.getByTestId('map-container');
+    expect(container.style.transform).toContain('rotate(-90deg)');
+    expect(container.style.transform).toContain('scale(1.45)');
   });
 
   it('ESC를 누르면 메뉴가 닫힌다', () => {

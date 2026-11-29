@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import L from 'leaflet';
 import type { LocationData, SavedPlace } from '../types/location';
 import { type TileLayerConfig } from '../constants';
-import { X, Map, Satellite, Maximize2, Minimize2, Crosshair, Compass, Menu, Star } from 'lucide-react';
+import { X, Map, Satellite, Maximize2, Minimize2, Crosshair, Compass, Menu, Star, Layers } from 'lucide-react';
 
 interface MapViewerProps {
   currentLocation: LocationData | null;
@@ -40,7 +40,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
   const routePolylineRef = useRef<L.Polyline | null>(null);
   const baseLayerRef = useRef<L.TileLayer | null>(null);
   const satelliteLayerRef = useRef<L.TileLayer | null>(null);
-  const [isSatellite, setIsSatellite] = useState<boolean>(false);
+  const [layerMode, setLayerMode] = useState<'map' | 'satellite' | 'hybrid'>('map');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isHeadingUp, setIsHeadingUp] = useState<boolean>(false);
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
@@ -116,6 +116,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
       {
         attribution: 'Tiles © Esri — Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye',
         maxZoom: 22,
+        zIndex: 1,
       }
     );
 
@@ -148,6 +149,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
       attribution: tileConfig.attribution,
       minZoom: tileConfig.minZoom,
       maxZoom: tileConfig.maxZoom,
+      zIndex: 2,
     });
   }, [tileConfig]);
 
@@ -158,18 +160,28 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     const base = baseLayerRef.current;
     const satellite = satelliteLayerRef.current;
 
-    if (isSatellite) {
-      if (base) map.removeLayer(base);
-      if (satellite) satellite.addTo(map);
+    if (!base || !satellite) return;
+    map.removeLayer(base);
+    map.removeLayer(satellite);
+
+    if (layerMode === 'map') {
+      base.setOpacity(1);
+      base.addTo(map);
+    } else if (layerMode === 'satellite') {
+      satellite.addTo(map);
     } else {
-      if (satellite) map.removeLayer(satellite);
-      if (base) base.addTo(map);
+      // 겹침 모드: 위성 사진 위에 도로명 지도를 반투명으로 덮는다
+      satellite.addTo(map);
+      base.setOpacity(0.55);
+      base.addTo(map);
     }
-  }, [isSatellite, tileConfig]);
+  }, [layerMode, tileConfig]);
 
   const toggleLayer = () => {
     if (!mapInstanceRef.current) return;
-    setIsSatellite((prev) => !prev);
+    setLayerMode((prev) =>
+      prev === 'map' ? 'satellite' : prev === 'satellite' ? 'hybrid' : 'map'
+    );
   };
 
   // 2. 현재 위치 및 오차 반경 원 업데이트
@@ -342,6 +354,14 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     setIsHeadingUp((prev) => !prev);
   };
 
+  const nextLayer =
+    layerMode === 'map'
+      ? { label: '위성', Icon: Satellite }
+      : layerMode === 'satellite'
+        ? { label: '겹침', Icon: Layers }
+        : { label: '지도', Icon: Map };
+  const LayerIcon = nextLayer.Icon;
+
   return (
     <div
       ref={mapWrapperRef}
@@ -439,10 +459,15 @@ export const MapViewer: React.FC<MapViewerProps> = ({
                   type="button"
                   role="menuitem"
                   onClick={() => { toggleLayer(); closeMenu(); }}
-                  className="flex flex-col items-center justify-center gap-1 min-h-[56px] rounded-xl bg-slate-800/80 text-slate-200 border border-slate-700 hover:bg-slate-700 transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  title={`${nextLayer.label} 모드로 전환`}
+                  className={`flex flex-col items-center justify-center gap-1 min-h-[56px] rounded-xl border transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                    layerMode === 'hybrid'
+                      ? 'bg-blue-500/90 text-white border-blue-400'
+                      : 'bg-slate-800/80 text-slate-200 border-slate-700 hover:bg-slate-700'
+                  }`}
                 >
-                  {isSatellite ? <Map className="w-4 h-4" aria-hidden="true" /> : <Satellite className="w-4 h-4" aria-hidden="true" />}
-                  <span className="text-[10px] font-semibold">{isSatellite ? '지도' : '위성'}</span>
+                  <LayerIcon className="w-4 h-4" aria-hidden="true" />
+                  <span className="text-[10px] font-semibold">{nextLayer.label}</span>
                 </button>
 
                 {onToggleLiveTracking && (

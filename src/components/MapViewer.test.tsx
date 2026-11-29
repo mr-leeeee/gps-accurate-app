@@ -9,6 +9,7 @@ vi.mock('leaflet', () => {
     addTo: vi.fn(() => layer),
     addLayer: vi.fn(),
     clearLayers: vi.fn(),
+    setOpacity: vi.fn(() => layer),
     remove: vi.fn(),
     bindPopup: vi.fn(() => layer),
     getBounds: vi.fn(() => ({})),
@@ -113,6 +114,29 @@ describe('MapViewer 빠른 메뉴', () => {
     const container = screen.getByTestId('map-container');
     expect(container.style.transform).toContain('rotate(-90deg)');
     expect(container.style.transform).toContain('scale(1.45)');
+  });
+
+  it('레이어가 지도 → 위성 → 겹침 → 지도 순으로 전환된다', () => {
+    render(
+      <MapViewer
+        currentLocation={currentLocation}
+        savedPlaces={[]}
+        selectedPlace={null}
+        tileConfig={tileConfig}
+      />
+    );
+
+    const pickLayer = (label: string) => {
+      fireEvent.click(screen.getByRole('button', { name: '지도 메뉴 열기' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: label }));
+    };
+
+    pickLayer('위성');
+    pickLayer('겹침');
+    pickLayer('지도');
+
+    fireEvent.click(screen.getByRole('button', { name: '지도 메뉴 열기' }));
+    expect(screen.getByRole('menuitem', { name: '위성' })).toBeDefined();
   });
 
   it('ESC를 누르면 메뉴가 닫힌다', () => {

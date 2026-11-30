@@ -323,6 +323,11 @@ export const MapViewer: React.FC<MapViewerProps> = ({
   }, [selectedPlace]);
 
   // 6. 헤딩업 모드 - 지도 회전 처리
+  const heading = currentLocation?.heading;
+  const isHeadingUpActive = Boolean(
+    isHeadingUp && heading !== null && heading !== undefined
+  );
+
   useEffect(() => {
     const map = mapInstanceRef.current;
     const container = mapContainerRef.current;
@@ -330,17 +335,8 @@ export const MapViewer: React.FC<MapViewerProps> = ({
 
     container.style.transformOrigin = 'center center';
     container.style.transition = 'transform 0.25s ease-out';
-
-    // 헤딩업 모드이고 현재 위치에 heading이 있을 때만 회전
-    if (isHeadingUp && currentLocation && currentLocation.heading !== null && currentLocation.heading !== undefined) {
-      const heading = currentLocation.heading;
-      // 회전한 직사각형이 기존 뷰포트를 계속 덮도록 √2 이상 확대해 모서리 빈 공간 제거
-      container.style.transform = `rotate(${-heading}deg) scale(1.45)`;
-    } else {
-      // 헤딩업 모드 끄기 - 회전/확대 초기화
-      container.style.transform = 'rotate(0deg) scale(1)';
-    }
-  }, [isHeadingUp, currentLocation?.heading]);
+    container.style.transform = isHeadingUpActive ? `rotate(${-heading!}deg)` : 'rotate(0deg)';
+  }, [isHeadingUpActive, heading]);
 
   const toggleHeadingUp = () => {
     setIsHeadingUp((prev) => !prev);
@@ -360,7 +356,17 @@ export const MapViewer: React.FC<MapViewerProps> = ({
           : 'h-64 sm:h-72 rounded-2xl'
       } overflow-hidden shadow-lg border ${isFullscreen ? 'border-transparent' : 'border-slate-700/60'}`}
     >
-      <div ref={mapContainerRef} data-testid="map-container" className="w-full h-full" />
+      {/* 확대는 즉시 적용하고 회전만 부드럽게 돌려, 회전 중간 각도에서도 빈 공간이 생기지 않게 한다 */}
+      <div
+        data-testid="map-scale-layer"
+        className="w-full h-full"
+        style={{
+          transformOrigin: 'center center',
+          transform: isHeadingUpActive ? 'scale(1.45)' : 'scale(1)',
+        }}
+      >
+        <div ref={mapContainerRef} data-testid="map-container" className="w-full h-full" />
+      </div>
 
       {/* 경로 활성화 중일 때 안내 뱃지 및 경로 해제 버튼 */}
       {routeCoordinates && routeCoordinates.length > 0 && (

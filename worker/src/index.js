@@ -1,5 +1,8 @@
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+import { REGION_CODES } from './regions.js';
+
 const cache = new Map();
+const regionCache = new Map();
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -29,6 +32,33 @@ function normalize(item) {
   };
 }
 
+async function resolveRegion(lat, lng) {
+  const url =
+    'https://nominatim.openstreetmap.org/reverse?format=jsonv2' +
+    `&lat=${lat}&lon=${lng}&accept-language=ko&addressdetails=1&zoom=16`;
+  const res = await fetch(url, {
+    headers: { Accept: 'application/json', 'User-Agent': 'SmartPhone-GPS-App/1.0' },
+  });
+  if (!res.ok) throw new Error(`reverse geocode HTTP ${res.status}`);
+  const parsed = await res.json();
+  const a = parsed?.address ?? {};
+  const sido = a.state || a.province || a.city || '';
+  const sigungu =
+    a.city_district || a.borough || a.county || (a.city !== sido ? a.city : '') || a.town || '';
+  const candidates = [
+    `${sido} ${sigungu}`,
+    `${a.city || ''} ${sigungu}`,
+    `${sido} ${a.city || ''}`,
+    sigungu,
+  ];
+  const regionName = `${sido} ${sigungu}`.trim();
+  for (const key of candidates) {
+    const lawdCd = REGION_CODES[key.trim()];
+    if (lawdCd) return { lawdCd, regionName };
+  }
+  throw new Error('unknown region');
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -40,10 +70,31 @@ export default {
       return json({ error: 'Not found' }, 404);
     }
 
-    const lawdCd = url.searchParams.get('lawdCd') || '';
     const ym = url.searchParams.get('ym') || '';
-    if (!/^\d{5}$/.test(lawdCd)) return json({ error: 'lawdCd must be 5 digits' }, 400);
     if (!/^\d{6}$/.test(ym)) return json({ error: 'ym must be YYYYMM' }, 400);
+
+    let lawdCd = url.searchParams.get('lawdCd') || '';
+    let regionName = '';
+    if (!lawdCd) {
+      const lat = Number(url.searchParams.get('lat'));
+      const lng = Number(url.searchParams.get('lng'));
+      if (!Number.isFinite(lat) || lat < 33 || lat > 39 || !Number.isFinite(lng) || lng < 124 || lng > 132) {
+        return json({ error: 'lat/lng required or invalid' }, 400);
+      }
+      const regionKey = `${lat.toFixed(4)}:${lng.toFixed(4)}`;
+      const cachedRegion = regionCache.get(regionKey);
+      if (cachedRegion && Date.now() - cachedRegion.ts < CACHE_TTL_MS) {
+        ({ lawdCd, regionName } = cachedRegion);
+      } else {
+        try {
+          ({ lawdCd, regionName } = await resolveRegion(lat, lng));
+          regionCache.set(regionKey, { lawdCd, regionName, ts: Date.now() });
+        } catch {
+          return json({ error: 'reverse geocode failed' }, 502);
+        }
+      }
+    }
+    if (!/^\d{5}$/.test(lawdCd)) return json({ error: 'lawdCd must be 5 digits' }, 400);
     if (!env.DATA_GO_KR_KEY) return json({ error: 'server key not configured' }, 500);
 
     const cacheKey = `${lawdCd}:${ym}`;
@@ -69,7 +120,13 @@ export default {
 
       const raw = parsed?.response?.body?.items?.item;
       const items = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(normalize);
-      const data = { regionCode: lawdCd, yearMonth: ym, count: items.length, items };
+      const data = {
+        regionCode: lawdCd,
+        regionName,
+        yearMonth: ym,
+        count: items.length,
+        items,
+      };
       cache.set(cacheKey, { ts: Date.now(), data });
       return json(data);
     } catch {

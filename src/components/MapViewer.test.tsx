@@ -22,6 +22,7 @@ vi.mock('leaflet', () => {
     flyTo: vi.fn(),
     fitBounds: vi.fn(),
     invalidateSize: vi.fn(),
+    on: vi.fn(),
   };
   return {
     default: {

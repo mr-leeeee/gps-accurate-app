@@ -1,13 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { X, Building2, MapPin } from 'lucide-react';
-import type { LocationData } from '../types/location';
 import { fetchAptTrades, type AptTradesResult } from '../services/aptTradesService';
 import { searchAndValidateAddress, type AddressSearchResult } from '../services/locationService';
 
+export interface TradesPoint {
+  latitude: number;
+  longitude: number;
+  address?: string;
+}
+
 interface AptTradesModalProps {
   isOpen: boolean;
-  mode: 'current' | 'address';
-  location: LocationData | null;
+  mode: 'current' | 'address' | 'map';
+  location: TradesPoint | null;
   onClose: () => void;
 }
 
@@ -27,7 +32,7 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || mode !== 'current' || !location) return;
+    if (!isOpen || mode === 'address' || !location) return;
     let cancelled = false;
     setLoading(true);
     setError('');
@@ -85,7 +90,11 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
             <div className="min-w-0">
               <h3 className="text-base font-bold text-white">아파트 실거래가</h3>
               <p className="text-xs text-slate-400 truncate max-w-[240px]">
-                {mode === 'current' ? location?.address || '현재 위치' : addressLabel || '주소로 조회'}
+                {mode === 'map'
+                  ? '지도에서 선택한 위치'
+                  : mode === 'current'
+                    ? location?.address || '현재 위치'
+                    : addressLabel || '주소로 조회'}
               </p>
             </div>
           </div>

@@ -14,6 +14,7 @@ interface MapViewerProps {
   isLiveTracking?: boolean;
   onToggleLiveTracking?: () => void;
   onSelectPlace?: (place: SavedPlace) => void;
+  onMapClick?: (latitude: number, longitude: number) => void;
   onOpenFavorites?: () => void;
   onClearRoute?: () => void;
 }
@@ -28,6 +29,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
   isLiveTracking = false,
   onToggleLiveTracking,
   onSelectPlace,
+  onMapClick,
   onOpenFavorites,
   onClearRoute,
 }) => {
@@ -45,6 +47,8 @@ export const MapViewer: React.FC<MapViewerProps> = ({
   const [isHeadingUp, setIsHeadingUp] = useState<boolean>(false);
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const onMapClickRef = useRef(onMapClick);
+  onMapClickRef.current = onMapClick;
 
   const closeMenu = useCallback(() => {
     setIsMenuOpen(false);
@@ -123,6 +127,9 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     placesLayerRef.current = L.layerGroup().addTo(map);
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      onMapClickRef.current?.(e.latlng.lat, e.latlng.lng);
+    });
     mapInstanceRef.current = map;
 
     setTimeout(() => {

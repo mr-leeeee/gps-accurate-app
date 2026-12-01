@@ -25,7 +25,7 @@ import { TestLocationPanel } from './components/TestLocationPanel';
 import { InformationModal } from './components/InformationModal';
 import { TrashModal } from './components/TrashModal';
 import { VWorldKeyModal } from './components/VWorldKeyModal';
-import { AptTradesModal } from './components/AptTradesModal';
+import { AptTradesModal, type TradesPoint } from './components/AptTradesModal';
 import { useVWorldKey } from './hooks/useVWorldKey';
 import type { VWorldKeyStatus } from './services/vworldKeyService';
 
@@ -95,7 +95,8 @@ export const App: React.FC = () => {
   const [isAddAddressModalOpen, setIsAddAddressModalOpen] = useState<boolean>(false);
   const [isTrashModalOpen, setIsTrashModalOpen] = useState<boolean>(false);
   const [isVWorldKeyModalOpen, setIsVWorldKeyModalOpen] = useState<boolean>(false);
-  const [tradesMode, setTradesMode] = useState<'current' | 'address' | null>(null);
+  const [tradesMode, setTradesMode] = useState<'current' | 'address' | 'map' | null>(null);
+  const [mapTradesPoint, setMapTradesPoint] = useState<TradesPoint | null>(null);
   const [showGuideModal, setShowGuideModal] = useState<boolean>(false);
   const [showInfoModal, setShowInfoModal] = useState<boolean>(false);
   const [isMobileFrame, setIsMobileFrame] = useState<boolean>(true);
@@ -264,6 +265,10 @@ export const App: React.FC = () => {
             onSelectPlace={(place) => {
               setSelectedPlace(place);
               showToast(`지도에서 [${place.customName}]을 선택했습니다.`);
+            }}
+            onMapClick={(latitude, longitude) => {
+              setMapTradesPoint({ latitude, longitude });
+              setTradesMode('map');
             }}
             onClearRoute={handleClearRoute}
             onOpenFavorites={() => setIsFavoritesModalOpen(true)}
@@ -500,8 +505,17 @@ export const App: React.FC = () => {
       <AptTradesModal
         isOpen={tradesMode !== null}
         mode={tradesMode ?? 'current'}
-        location={currentLocation}
-        onClose={() => setTradesMode(null)}
+        location={
+          tradesMode === 'map'
+            ? mapTradesPoint
+            : tradesMode === 'current'
+              ? currentLocation
+              : { latitude: 0, longitude: 0 }
+        }
+        onClose={() => {
+          setTradesMode(null);
+          setMapTradesPoint(null);
+        }}
       />
 
       {/* 정보 모달 */}

@@ -25,8 +25,10 @@ import { TestLocationPanel } from './components/TestLocationPanel';
 import { InformationModal } from './components/InformationModal';
 import { TrashModal } from './components/TrashModal';
 import { VWorldKeyModal } from './components/VWorldKeyModal';
+import { AptTradesModal } from './components/AptTradesModal';
 import { useVWorldKey } from './hooks/useVWorldKey';
 import type { VWorldKeyStatus } from './services/vworldKeyService';
+import type { SavedPlace } from './types/location';
 
 const VWORLD_STATUS_DOT: Record<VWorldKeyStatus, string> = {
   none: 'bg-slate-500',
@@ -94,6 +96,7 @@ export const App: React.FC = () => {
   const [isAddAddressModalOpen, setIsAddAddressModalOpen] = useState<boolean>(false);
   const [isTrashModalOpen, setIsTrashModalOpen] = useState<boolean>(false);
   const [isVWorldKeyModalOpen, setIsVWorldKeyModalOpen] = useState<boolean>(false);
+  const [tradesPlace, setTradesPlace] = useState<SavedPlace | null>(null);
   const [showGuideModal, setShowGuideModal] = useState<boolean>(false);
   const [showInfoModal, setShowInfoModal] = useState<boolean>(false);
   const [isMobileFrame, setIsMobileFrame] = useState<boolean>(true);
@@ -103,7 +106,8 @@ export const App: React.FC = () => {
     let listener: { remove: () => void } | null = null;
 
     CapacitorApp.addListener('backButton', () => {
-      if (isFavoritesModalOpen) setIsFavoritesModalOpen(false);
+      if (tradesPlace) setTradesPlace(null);
+      else if (isFavoritesModalOpen) setIsFavoritesModalOpen(false);
       else if (navigatingPlace) setNavigatingPlace(null);
       else if (editingPlace) setEditingPlace(null);
       else if (isRouteModalOpen) setIsRouteModalOpen(false);
@@ -117,6 +121,7 @@ export const App: React.FC = () => {
 
     return () => listener?.remove();
   }, [
+    tradesPlace,
     isFavoritesModalOpen,
     navigatingPlace,
     editingPlace,
@@ -296,6 +301,7 @@ export const App: React.FC = () => {
             onClearAllPlaces={handleClearAllPlaces}
             onSharePlace={handleSharePlace}
             onRouteToPlace={(place) => currentLocation && handleRouteToPlace(place, currentLocation)}
+            onViewTrades={setTradesPlace}
             onOpenRouteOptimizer={() => {
               showToast('최적 동선 계산 모달을 열었습니다.');
               setIsRouteModalOpen(true);
@@ -488,6 +494,13 @@ export const App: React.FC = () => {
         onClose={() => setIsVWorldKeyModalOpen(false)}
         onSave={handleSaveVWorldKey}
         onClear={handleClearVWorldKey}
+      />
+
+      {/* 아파트 실거래가 조회 모달 */}
+      <AptTradesModal
+        place={tradesPlace}
+        isOpen={!!tradesPlace}
+        onClose={() => setTradesPlace(null)}
       />
 
       {/* 정보 모달 */}

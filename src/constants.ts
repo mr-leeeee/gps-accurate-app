@@ -68,6 +68,10 @@ export function resolveBaseTileLayer(userKey: string, hasUserRecord: boolean): T
   return hasUserRecord ? buildBaseTileLayer(userKey) : BASE_TILE_LAYER;
 }
 
+/** 공공데이터포털 인증키는 Worker 시크릿에만 있다 — 앱은 이 공개 URL만 호출한다 */
+export const APT_TRADES_PROXY_URL =
+  'https://gps-apt-trades.gps-apt-trades-api.workers.dev/api/apt-trades';
+
 export const VWORLD_KEY_EXPIRY_WARN_DAYS = 14;
 
 export const VWORLD_LINKS = {

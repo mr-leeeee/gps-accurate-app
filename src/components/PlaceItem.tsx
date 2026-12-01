@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Route,
+  Building2,
 } from 'lucide-react';
 import type { SavedPlace } from '../types/location';
 import { getAccuracyInfo } from '../services/locationService';
@@ -22,6 +23,7 @@ interface PlaceItemProps {
   onDelete: () => void;
   onShare: () => void;
   onRouteToThis?: () => void;
+  onViewTrades?: () => void;
 }
 
 export const PlaceItem: React.FC<PlaceItemProps> = ({
@@ -33,6 +35,7 @@ export const PlaceItem: React.FC<PlaceItemProps> = ({
   onDelete,
   onShare,
   onRouteToThis,
+  onViewTrades,
 }) => {
   const [showDetails, setShowDetails] = useState(false);
   const accuracyInfo = getAccuracyInfo(place.accuracy);
@@ -109,6 +112,17 @@ export const PlaceItem: React.FC<PlaceItemProps> = ({
             >
               <Route className="w-3.5 h-3.5" aria-hidden="true" />
               경로
+            </button>
+          )}
+
+          {onViewTrades && (
+            <button
+              onClick={onViewTrades}
+              aria-label={`${place.customName} 실거래가 보기`}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+              실거래가
             </button>
           )}
         </div>

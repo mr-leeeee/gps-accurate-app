@@ -145,13 +145,33 @@ function extractRealdexAddress(address: string): string {
  */
 export async function openRealdexWithAddress(target: NavigationTarget): Promise<boolean> {
   let copied = false;
+  let copiedText = '';
   if (target.address) {
     try {
       const realdexAddress = extractRealdexAddress(target.address);
+      copiedText = realdexAddress;
       await navigator.clipboard.writeText(realdexAddress);
       copied = true;
+      logger.info('Realdex address copied', { original: target.address, copied: realdexAddress });
     } catch (err) {
       logger.warn('Failed to copy address for Realdex', err);
+      // 폴백: document.execCommand 사용 시도
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = copiedText;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const fallbackCopied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        if (fallbackCopied) {
+          copied = true;
+          logger.info('Realdex address copied via fallback');
+        }
+      } catch (fallbackErr) {
+        logger.warn('Fallback copy also failed', fallbackErr);
+      }
     }
   }
   openRealdex(target);

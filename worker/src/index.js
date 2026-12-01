@@ -106,40 +106,54 @@ export default {
     const hit = cache.get(cacheKey);
     if (hit && Date.now() - hit.ts < CACHE_TTL_MS) return json(hit.data);
 
-    const upstream =
-      'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade' +
-      `?serviceKey=${encodeURIComponent(env.DATA_GO_KR_KEY)}` +
-      `&LAWD_CD=${lawdCd}&DEAL_YMD=${ym}` +
-      '&numOfRows=100&pageNo=1&_type=json';
-
-    try {
+    async function fetchMonth(tryYm) {
+      const upstream =
+        'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade' +
+        `?serviceKey=${encodeURIComponent(env.DATA_GO_KR_KEY)}` +
+        `&LAWD_CD=${lawdCd}&DEAL_YMD=${tryYm}` +
+        '&numOfRows=100&pageNo=1&_type=json';
       const res = await fetch(upstream, { headers: { Accept: 'application/json' } });
-      if (!res.ok) return json({ error: `upstream HTTP ${res.status}` }, 502);
-
+      if (!res.ok) return null;
       let parsed;
       try {
         parsed = JSON.parse(await res.text());
       } catch {
-        return json({ error: 'upstream did not return JSON' }, 502);
+        return null;
       }
-
       const raw = parsed?.response?.body?.items?.item;
       let items = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(normalize);
       if (effectiveUmd) {
         items = items.filter((it) => it.district === effectiveUmd);
       }
-      const data = {
-        regionCode: lawdCd,
-        regionName,
-        umdNm: effectiveUmd || null,
-        yearMonth: ym,
-        count: items.length,
-        items,
-      };
-      cache.set(cacheKey, { ts: Date.now(), data });
-      return json(data);
-    } catch {
-      return json({ error: 'upstream request failed' }, 502);
+      return items;
     }
+
+    let items = await fetchMonth(ym);
+    let finalYm = ym;
+
+    if (!items || items.length === 0) {
+      const [y, m] = [Number(ym.slice(0, 4)), Number(ym.slice(4, 6))];
+      for (let i = 1; i <= 12; i++) {
+        let py = y, pm = m - i;
+        if (pm <= 0) { py -= 1; pm += 12; }
+        const tryYm = `${py}${String(pm).padStart(2, '0')}`;
+        items = await fetchMonth(tryYm);
+        if (items && items.length > 0) {
+          finalYm = tryYm;
+          break;
+        }
+      }
+    }
+
+    const data = {
+      regionCode: lawdCd,
+      regionName,
+      umdNm: effectiveUmd || null,
+      yearMonth: finalYm,
+      count: (items ?? []).length,
+      items: items ?? [],
+    };
+    cache.set(cacheKey, { ts: Date.now(), data });
+    return json(data);
   },
 };

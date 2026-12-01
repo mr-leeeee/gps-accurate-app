@@ -133,7 +133,7 @@ export default {
 
     if (!items || items.length === 0) {
       const [y, m] = [Number(ym.slice(0, 4)), Number(ym.slice(4, 6))];
-      for (let i = 1; i <= 12; i++) {
+      for (let i = 1; i <= 36; i++) {
         let py = y, pm = m - i;
         if (pm <= 0) { py -= 1; pm += 12; }
         const tryYm = `${py}${String(pm).padStart(2, '0')}`;

@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { X, Building2, Search, MapPin } from 'lucide-react';
-import type { SavedPlace } from '../types/location';
-import { fetchAptTrades, type AptTrade } from '../services/aptTradesService';
+import React, { useEffect, useState } from 'react';
+import { X, Building2, MapPin } from 'lucide-react';
+import type { LocationData } from '../types/location';
+import { fetchAptTrades, type AptTradesResult } from '../services/aptTradesService';
+import { searchAndValidateAddress } from '../services/locationService';
 
 interface AptTradesModalProps {
-  place: SavedPlace | null;
   isOpen: boolean;
+  mode: 'current' | 'address';
+  location: LocationData | null;
   onClose: () => void;
 }
 
@@ -15,22 +17,43 @@ function lastMonth(): string {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export const AptTradesModal: React.FC<AptTradesModalProps> = ({ place, isOpen, onClose }) => {
+export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, location, onClose }) => {
   const [ym, setYm] = useState(lastMonth);
-  const [result, setResult] = useState<{ items: AptTrade[]; regionName: string; regionCode: string } | null>(null);
+  const [address, setAddress] = useState('');
+  const [addressLabel, setAddressLabel] = useState('');
+  const [result, setResult] = useState<AptTradesResult | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  if (!isOpen || !place) return null;
-
-  const handleSearch = async () => {
+  useEffect(() => {
+    if (!isOpen || mode !== 'current' || !location) return;
+    let cancelled = false;
     setLoading(true);
     setError('');
+    setResult(null);
+    fetchAptTrades(location.latitude, location.longitude, ym)
+      .then((r) => !cancelled && setResult(r))
+      .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : '실거래가를 불러오지 못했습니다.'))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, mode, location?.latitude, location?.longitude, ym]);
+
+  if (!isOpen) return null;
+
+  const handleAddressSearch = async () => {
+    setLoading(true);
+    setError('');
+    setResult(null);
     try {
-      setResult(await fetchAptTrades(place.latitude, place.longitude, ym.trim()));
+      const found = await searchAndValidateAddress(address.trim());
+      if (found.length === 0) throw new Error('주소를 찾지 못했습니다. 다시 입력해 주세요.');
+      const target = found[0];
+      setAddressLabel(target.formattedAddress || target.displayName);
+      setResult(await fetchAptTrades(target.latitude, target.longitude, ym));
     } catch (err) {
-      setResult(null);
-      setError(err instanceof Error ? err.message : '실거래가를 불러오지 못했습니다.');
+      setError(err instanceof Error ? err.message : '주소를 조회하지 못했습니다.');
     } finally {
       setLoading(false);
     }
@@ -40,13 +63,15 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ place, isOpen, o
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
       <div className="w-full max-w-md bg-slate-900 border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl text-slate-100 max-h-[88vh] flex flex-col">
         <div className="flex items-start justify-between pb-3 border-b border-slate-800 shrink-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
               <Building2 className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-base font-bold text-white">아파트 실거래가</h3>
-              <p className="text-xs text-slate-400 truncate max-w-[240px]">{place.customName}</p>
+              <p className="text-xs text-slate-400 truncate max-w-[240px]">
+                {mode === 'current' ? location?.address || '현재 위치' : addressLabel || '주소로 조회'}
+              </p>
             </div>
           </div>
           <button onClick={onClose} aria-label="실거래가 닫기" className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition">
@@ -54,19 +79,29 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ place, isOpen, o
           </button>
         </div>
 
-        <div className="mt-3 p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/60 shrink-0">
-          <p className="text-[11px] text-slate-400 flex items-center gap-1">
-            <MapPin className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-            {place.originalAddress}
-          </p>
-          {result && (
-            <p className="text-[11px] text-emerald-300 mt-1 font-semibold">
-              조회 지역: {result.regionName || '지역 정보 없음'} ({result.regionCode})
-            </p>
-          )}
-        </div>
+        {mode === 'address' && (
+          <div className="mt-3 flex gap-2 shrink-0">
+            <label className="flex-1 text-xs text-slate-400">
+              주소
+              <input
+                aria-label="실거래가 조회 주소"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="예: 인천광역시 검단구 불로동"
+                className="mt-1 w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </label>
+            <button
+              onClick={handleAddressSearch}
+              disabled={loading}
+              className="self-end w-24 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-bold transition"
+            >
+              {loading ? '검색 중' : '주소 검색'}
+            </button>
+          </div>
+        )}
 
-        <div className="mt-3 flex gap-2 shrink-0">
+        <div className="mt-3 flex gap-2 items-end shrink-0">
           <label className="flex-1 text-xs text-slate-400">
             거래 연월
             <input
@@ -78,17 +113,18 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ place, isOpen, o
               className="mt-1 w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </label>
-          <button
-            onClick={handleSearch}
-            disabled={loading}
-            className="self-end w-32 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-2 transition"
-          >
-            <Search className="w-4 h-4" aria-hidden="true" />
-            {loading ? '조회 중...' : '조회'}
-          </button>
+          {mode === 'current' && loading && (
+            <span className="pb-2.5 text-[11px] text-emerald-300">조회 중...</span>
+          )}
         </div>
 
-        {error && <p role="alert" className="mt-3 text-xs text-rose-400 shrink-0">{error}</p>}
+        {result && (
+          <p className="mt-2 text-[11px] text-emerald-300 font-semibold shrink-0 flex items-center gap-1">
+            <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+            조회 지역: {result.regionName || '지역 정보 없음'} ({result.regionCode})
+          </p>
+        )}
+        {error && <p role="alert" className="mt-2 text-xs text-rose-400 shrink-0">{error}</p>}
 
         <div className="mt-3 overflow-y-auto flex-1 min-h-0">
           {result && result.items.length === 0 && (

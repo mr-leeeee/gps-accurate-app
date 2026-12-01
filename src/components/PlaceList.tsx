@@ -24,7 +24,6 @@ interface PlaceListProps {
   onClearAllPlaces: () => void;
   onSharePlace: (place: SavedPlace) => void;
   onRouteToPlace?: (place: SavedPlace) => void;
-  onViewTrades?: (place: SavedPlace) => void;
   onOpenRouteOptimizer?: () => void;
   onOpenAddAddressModal?: () => void;
   onOpenTrash?: () => void;
@@ -44,7 +43,6 @@ export const PlaceList: React.FC<PlaceListProps> = ({
   onClearAllPlaces,
   onSharePlace,
   onRouteToPlace,
-  onViewTrades,
   onOpenRouteOptimizer,
   onOpenAddAddressModal,
   onOpenTrash,
@@ -326,7 +324,6 @@ export const PlaceList: React.FC<PlaceListProps> = ({
                   onDelete={() => handleDeleteOne(place)}
                   onShare={() => onSharePlace(place)}
                   onRouteToThis={() => onRouteToPlace?.(place)}
-                  onViewTrades={onViewTrades ? () => onViewTrades(place) : undefined}
                 />
               </div>
             ))}

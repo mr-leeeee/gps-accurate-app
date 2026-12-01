@@ -1,4 +1,4 @@
-import { Crosshair, Save, Copy, Check, Compass, ShieldAlert, Sparkles, ExternalLink } from 'lucide-react';
+import { Crosshair, Save, Copy, Check, Compass, ShieldAlert, Sparkles, ExternalLink, Building2, Search } from 'lucide-react';
 import type { LocationData } from '../types/location';
 import { getAccuracyInfo } from '../services/locationService';
 
@@ -12,6 +12,8 @@ interface CurrentLocationCardProps {
   isCopied: boolean;
   onOpenRealdex: () => void;
   isRealdexCopied: boolean;
+  onOpenTrades: () => void;
+  onOpenAddressTrades: () => void;
 }
 
 export const CurrentLocationCard: React.FC<CurrentLocationCardProps> = ({
@@ -24,6 +26,8 @@ export const CurrentLocationCard: React.FC<CurrentLocationCardProps> = ({
   isCopied,
   onOpenRealdex,
   isRealdexCopied,
+  onOpenTrades,
+  onOpenAddressTrades,
 }) => {
   const accuracyInfo = location ? getAccuracyInfo(location.accuracy) : null;
 
@@ -121,6 +125,26 @@ export const CurrentLocationCard: React.FC<CurrentLocationCardProps> = ({
                 )}
               </button>
             </div>
+          </div>
+
+          {/* 현재 도로명 바로 아래 실거래가 버튼 */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={onOpenTrades}
+              aria-label="현재 위치 실거래가 보기"
+              className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+              실거래가
+            </button>
+            <button
+              onClick={onOpenAddressTrades}
+              aria-label="주소를 입력해 실거래가 보기"
+              className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-900 border border-slate-700/50 text-slate-200 text-xs font-bold transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              주소로 조회
+            </button>
           </div>
 
           {/* 위도, 경도, 오차범위, 고도 그리드 */}

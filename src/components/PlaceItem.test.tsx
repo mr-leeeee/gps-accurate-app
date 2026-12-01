@@ -76,13 +76,6 @@ describe('PlaceItem', () => {
     expect(defaultProps.onNavigate).toHaveBeenCalledTimes(1);
   });
 
-  it('실거래가 버튼 클릭 시 onViewTrades를 호출한다', () => {
-    const onViewTrades = vi.fn();
-    render(<PlaceItem {...defaultProps} onViewTrades={onViewTrades} />);
-    fireEvent.click(screen.getByLabelText('테스트 장소 실거래가 보기'));
-    expect(onViewTrades).toHaveBeenCalledTimes(1);
-  });
-
   it('변경 버튼 클릭 시 onEdit을 호출한다', () => {
     render(<PlaceItem {...defaultProps} />);
     const editBtn = screen.getByText(/변경/);

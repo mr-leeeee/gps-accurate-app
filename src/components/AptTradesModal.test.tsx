@@ -1,47 +1,60 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AptTradesModal } from './AptTradesModal';
-import type { SavedPlace } from '../types/location';
+import { searchAndValidateAddress } from '../services/locationService';
+import type { LocationData } from '../types/location';
 
-const place: SavedPlace = {
-  id: 'test-1',
-  customName: '테스트 장소',
-  originalAddress: '인천광역시 검단구 불로동 792-2',
+vi.mock('../services/locationService', () => ({
+  searchAndValidateAddress: vi.fn(),
+}));
+
+const location: LocationData = {
   latitude: 37.611509,
   longitude: 126.685568,
   accuracy: 5,
   altitude: 12,
+  heading: null,
+  speed: null,
   timestamp: Date.now(),
+  address: '인천광역시 검단구 불로동 792-2',
+  isMock: false,
+};
+
+const tradeResponse = {
+  regionCode: '28290',
+  regionName: '인천광역시 검단구',
+  items: [{ name: '래미안', district: '불로동', amount: 52000, date: '2026-08-28', area: 84.9, floor: 12 }],
 };
 
 describe('AptTradesModal', () => {
+  beforeEach(() => {
+    vi.mocked(searchAndValidateAddress).mockReset();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => tradeResponse }));
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('열리지 않으면 아무것도 렌더링하지 않는다', () => {
-    render(<AptTradesModal place={place} isOpen={false} onClose={vi.fn()} />);
-    expect(screen.queryByText('아파트 실거래가')).toBeNull();
-  });
-
-  it('좌표로 자동 변환된 지역과 실거래가 목록을 표시한다', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        regionCode: '28290',
-        regionName: '인천광역시 검단구',
-        items: [{ name: '래미안', district: '불로동', amount: 52000, date: '2026-08-28', area: 84.9, floor: 12 }],
-      }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    render(<AptTradesModal place={place} isOpen onClose={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('거래 연월'), { target: { value: '202608' } });
-    fireEvent.click(screen.getByText('조회'));
+  it('현재 위치 모드에서는 열자마자 좌표로 조회한다', async () => {
+    render(<AptTradesModal isOpen mode="current" location={location} onClose={vi.fn()} />);
 
     await waitFor(() => expect(screen.getByText('래미안')).toBeDefined());
-    expect(fetchMock.mock.calls[0][0]).toContain('lat=37.611509&lng=126.685568');
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('lat=37.611509&lng=126.685568'), expect.anything());
     expect(screen.getByText(/조회 지역: 인천광역시 검단구 \(28290\)/)).toBeDefined();
-    expect(screen.getByText('52,000만원')).toBeDefined();
+  });
+
+  it('주소 모드에서는 입력한 주소의 좌표로 조회한다', async () => {
+    vi.mocked(searchAndValidateAddress).mockResolvedValue([
+      { displayName: '인천광역시 검단구 불로동', formattedAddress: '인천광역시 검단구 불로동', latitude: 37.62, longitude: 126.69 },
+    ]);
+    render(<AptTradesModal isOpen mode="address" location={location} onClose={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText('실거래가 조회 주소'), { target: { value: '검단구 불로동' } });
+    fireEvent.click(screen.getByText('주소 검색'));
+
+    await waitFor(() => expect(screen.getByText('래미안')).toBeDefined());
+    expect(searchAndValidateAddress).toHaveBeenCalledWith('검단구 불로동');
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('lat=37.62&lng=126.69'), expect.anything());
   });
 });

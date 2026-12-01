@@ -1,6 +1,10 @@
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 import { REGION_CODES } from './regions.js';
 
+function normalizeUmd(raw) {
+  return String(raw || '').replace(/(\d+)(동|로|가)$/, '$2');
+}
+
 const cache = new Map();
 const regionCache = new Map();
 
@@ -45,7 +49,8 @@ async function resolveRegion(lat, lng) {
   const sido = a.state || a.province || a.city || '';
   const sigungu =
     a.city_district || a.borough || a.county || (a.city !== sido ? a.city : '') || a.town || '';
-  const umd = a.quarter || a.suburb || a.neighbourhood || a.city_block || a.village || '';
+  const rawUmd = a.quarter || a.suburb || a.neighbourhood || a.city_block || a.village || '';
+  const umd = normalizeUmd(rawUmd);
   const candidates = [
     `${sido} ${sigungu}`,
     `${a.city || ''} ${sigungu}`,
@@ -98,7 +103,7 @@ export default {
         }
       }
     }
-    const effectiveUmd = filterUmd || resolvedUmd;
+    const effectiveUmd = normalizeUmd(filterUmd || resolvedUmd);
     if (!/^\d{5}$/.test(lawdCd)) return json({ error: 'lawdCd must be 5 digits' }, 400);
     if (!env.DATA_GO_KR_KEY) return json({ error: 'server key not configured' }, 500);
 

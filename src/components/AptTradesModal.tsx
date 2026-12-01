@@ -30,6 +30,7 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
   const [result, setResult] = useState<AptTradesResult | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resolvedUmd, setResolvedUmd] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen || mode === 'address' || !location) return;
@@ -37,14 +38,19 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
     setLoading(true);
     setError('');
     setResult(null);
-    fetchAptTrades(location.latitude, location.longitude, ym)
-      .then((r) => !cancelled && setResult(r))
+    fetchAptTrades(location.latitude, location.longitude, ym, resolvedUmd || undefined)
+      .then((r) => {
+        if (!cancelled) {
+          setResult(r);
+          if (r.umdNm) setResolvedUmd(r.umdNm);
+        }
+      })
       .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : '실거래가를 불러오지 못했습니다.'))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [isOpen, mode, location?.latitude, location?.longitude, ym]);
+  }, [isOpen, mode, location?.latitude, location?.longitude, ym, resolvedUmd]);
 
   if (!isOpen) return null;
 
@@ -157,9 +163,10 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
         </div>
 
         {result && (
-          <p className="mt-2 text-[11px] text-emerald-300 font-semibold shrink-0 flex items-center gap-1">
+          <p className="mt-2 text-[11px] text-emerald-300 font-semibold shrink-0 flex items-center gap-1 flex-wrap">
             <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
             조회 지역: {result.regionName || '지역 정보 없음'} ({result.regionCode})
+            {result.umdNm && <span className="ml-1 px-1.5 py-0.5 text-[10px] bg-emerald-500/20 border border-emerald-500/30 rounded">법정동: {result.umdNm}</span>}
           </p>
         )}
         {error && <p role="alert" className="mt-2 text-xs text-rose-400 shrink-0">{error}</p>}

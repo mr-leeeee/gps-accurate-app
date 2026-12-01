@@ -13,13 +13,15 @@ export interface AptTradesResult {
   items: AptTrade[];
   regionCode: string;
   regionName: string;
+  umdNm: string | null;
 }
 
 /** 좌표 → 법정동 코드 변환은 Worker가 한다 — 앱은 키 없이 좌표만 보낸다 */
 export async function fetchAptTrades(
   latitude: number,
   longitude: number,
-  ym: string
+  ym: string,
+  umdNm?: string
 ): Promise<AptTradesResult> {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
     throw new Error('장소 좌표가 올바르지 않습니다.');
@@ -29,7 +31,9 @@ export async function fetchAptTrades(
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
   try {
-    const url = `${APT_TRADES_PROXY_URL}?lat=${latitude}&lng=${longitude}&ym=${ym}`;
+    const params = new URLSearchParams({ lat: String(latitude), lng: String(longitude), ym });
+    if (umdNm) params.set('umdNm', umdNm);
+    const url = `${APT_TRADES_PROXY_URL}?${params.toString()}`;
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) throw new Error(`실거래가 조회 실패 (${res.status})`);
     const data = (await res.json()) as Partial<AptTradesResult>;
@@ -38,6 +42,7 @@ export async function fetchAptTrades(
       items: data.items,
       regionCode: data.regionCode ?? '',
       regionName: data.regionName ?? '',
+      umdNm: data.umdNm ?? null,
     };
   } finally {
     clearTimeout(timeoutId);

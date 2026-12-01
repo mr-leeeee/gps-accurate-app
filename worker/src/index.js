@@ -45,6 +45,7 @@ async function resolveRegion(lat, lng) {
   const sido = a.state || a.province || a.city || '';
   const sigungu =
     a.city_district || a.borough || a.county || (a.city !== sido ? a.city : '') || a.town || '';
+  const umd = a.quarter || a.suburb || a.neighbourhood || a.city_block || a.village || '';
   const candidates = [
     `${sido} ${sigungu}`,
     `${a.city || ''} ${sigungu}`,
@@ -54,7 +55,7 @@ async function resolveRegion(lat, lng) {
   const regionName = `${sido} ${sigungu}`.trim();
   for (const key of candidates) {
     const lawdCd = REGION_CODES[key.trim()];
-    if (lawdCd) return { lawdCd, regionName };
+    if (lawdCd) return { lawdCd, regionName, umdNm: umd };
   }
   throw new Error('unknown region');
 }
@@ -73,8 +74,11 @@ export default {
     const ym = url.searchParams.get('ym') || '';
     if (!/^\d{6}$/.test(ym)) return json({ error: 'ym must be YYYYMM' }, 400);
 
+    const filterUmd = url.searchParams.get('umdNm') || '';
+
     let lawdCd = url.searchParams.get('lawdCd') || '';
     let regionName = '';
+    let resolvedUmd = '';
     if (!lawdCd) {
       const lat = Number(url.searchParams.get('lat'));
       const lng = Number(url.searchParams.get('lng'));
@@ -87,13 +91,14 @@ export default {
         ({ lawdCd, regionName } = cachedRegion);
       } else {
         try {
-          ({ lawdCd, regionName } = await resolveRegion(lat, lng));
-          regionCache.set(regionKey, { lawdCd, regionName, ts: Date.now() });
+          ({ lawdCd, regionName, umdNm: resolvedUmd } = await resolveRegion(lat, lng));
+          regionCache.set(regionKey, { lawdCd, regionName, umdNm: resolvedUmd, ts: Date.now() });
         } catch {
           return json({ error: 'reverse geocode failed' }, 502);
         }
       }
     }
+    const effectiveUmd = filterUmd || resolvedUmd;
     if (!/^\d{5}$/.test(lawdCd)) return json({ error: 'lawdCd must be 5 digits' }, 400);
     if (!env.DATA_GO_KR_KEY) return json({ error: 'server key not configured' }, 500);
 
@@ -119,10 +124,14 @@ export default {
       }
 
       const raw = parsed?.response?.body?.items?.item;
-      const items = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(normalize);
+      let items = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(normalize);
+      if (effectiveUmd) {
+        items = items.filter((it) => it.district === effectiveUmd);
+      }
       const data = {
         regionCode: lawdCd,
         regionName,
+        umdNm: effectiveUmd || null,
         yearMonth: ym,
         count: items.length,
         items,

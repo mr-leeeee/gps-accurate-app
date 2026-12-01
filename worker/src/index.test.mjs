@@ -13,7 +13,7 @@ function stubFetch(reverseResult) {
           address: {
             city: '인천광역시',
             city_district: '검단구',
-            quarter: '불로동',
+            quarter: '검단동',
           },
         }),
         { status: 200 }
@@ -82,6 +82,7 @@ test('좌표로 법정동 코드를 자동 변환해 조회한다', async () => 
     assert.equal(res.status, 200);
     assert.equal(body.regionCode, '28290');
     assert.equal(body.regionName, '인천광역시 검단구');
+    assert.equal(body.umdNm, '검단동');
     assert.equal(body.items[0].name, '래미안');
   } finally {
     restore();

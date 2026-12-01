@@ -7,8 +7,8 @@ data.go.kr 인증키를 앱에 넣지 않고 서버에만 두고, 앱은 이 Wor
 ```powershell
 cd worker
 npx wrangler login
-npx wrangler secret put DATA_GO_KR_KEY
 npx wrangler deploy
+npx wrangler secret put DATA_GO_KR_KEY
 ```
 
 `wrangler secret put`은 값 입력을 프롬프트로 받습니다. 키를 채팅이나 파일에 넣지 마세요.
@@ -16,7 +16,7 @@ npx wrangler deploy
 ## 호출
 
 ```text
-GET https://<worker-name>.<account>.workers.dev/api/apt-trades?lawdCd=11110&ym=202511
+GET https://gps-apt-trades.gps-apt-trades-api.workers.dev/api/apt-trades?lawdCd=11110&ym=202511
 ```
 
 - `lawdCd`: 법정동 코드 5자리

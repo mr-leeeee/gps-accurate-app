@@ -16,12 +16,15 @@ function json(body, status = 200) {
 
 function normalize(item) {
   const amount = String(item.dealAmount ?? '').replace(/,/g, '').trim();
+  const parts = [item.dealYear, item.dealMonth, item.dealDay].filter(Boolean);
   return {
     name: item.aptNm ?? '',
     district: item.umdNm ?? '',
     amount: amount ? Number(amount) : null,
-    date: [item.dealYY, item.dealMM, item.dealDD].filter(Boolean).join('-') || item.dealYmd || '',
-    area: item.exclUseAr ? Number(item.exclUseAr) : null,
+    date: parts.length
+      ? `${parts[0]}-${String(parts[1] ?? '').padStart(2, '0')}-${String(parts[2] ?? '').padStart(2, '0')}`
+      : '',
+    area: item.excluUseAr ? Number(item.excluUseAr) : null,
     floor: item.floor ? Number(item.floor) : null,
   };
 }

@@ -50,11 +50,15 @@ describe('AptTradesModal', () => {
     ]);
     render(<AptTradesModal isOpen mode="address" location={location} onClose={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText('실거래가 조회 주소'), { target: { value: '검단구 불로동' } });
+    fireEvent.change(screen.getByLabelText('실거래가 조회 주소 또는 아파트 이름'), { target: { value: '검단구 불로동' } });
     fireEvent.click(screen.getByText('주소 검색'));
 
-    await waitFor(() => expect(screen.getByText('래미안')).toBeDefined());
+    await waitFor(() => expect(screen.getByText('인천광역시 검단구 불로동')).toBeDefined());
+    fireEvent.click(screen.getByText('인천광역시 검단구 불로동'));
+
+    await waitFor(() => expect(screen.getByRole('list', { name: '실거래가 목록' })).toBeDefined());
     expect(searchAndValidateAddress).toHaveBeenCalledWith('검단구 불로동');
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('lat=37.62&lng=126.69'), expect.anything());
+    expect(screen.getByText('래미안')).toBeDefined();
   });
 });

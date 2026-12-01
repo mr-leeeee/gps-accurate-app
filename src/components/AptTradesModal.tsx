@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Building2, MapPin } from 'lucide-react';
 import type { LocationData } from '../types/location';
 import { fetchAptTrades, type AptTradesResult } from '../services/aptTradesService';
-import { searchAndValidateAddress } from '../services/locationService';
+import { searchAndValidateAddress, type AddressSearchResult } from '../services/locationService';
 
 interface AptTradesModalProps {
   isOpen: boolean;
@@ -21,6 +21,7 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
   const [ym, setYm] = useState(lastMonth);
   const [address, setAddress] = useState('');
   const [addressLabel, setAddressLabel] = useState('');
+  const [candidates, setCandidates] = useState<AddressSearchResult[]>([]);
   const [result, setResult] = useState<AptTradesResult | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -46,14 +47,28 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
     setLoading(true);
     setError('');
     setResult(null);
+    setCandidates([]);
+    setAddressLabel('');
     try {
       const found = await searchAndValidateAddress(address.trim());
-      if (found.length === 0) throw new Error('주소를 찾지 못했습니다. 다시 입력해 주세요.');
-      const target = found[0];
-      setAddressLabel(target.formattedAddress || target.displayName);
+      if (found.length === 0) throw new Error('주소 또는 아파트 이름을 찾지 못했습니다.');
+      setCandidates(found.slice(0, 5));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '검색하지 못했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePickCandidate = async (target: AddressSearchResult) => {
+    setCandidates([]);
+    setLoading(true);
+    setError('');
+    setAddressLabel(target.formattedAddress || target.displayName);
+    try {
       setResult(await fetchAptTrades(target.latitude, target.longitude, ym));
     } catch (err) {
-      setError(err instanceof Error ? err.message : '주소를 조회하지 못했습니다.');
+      setError(err instanceof Error ? err.message : '실거래가를 불러오지 못했습니다.');
     } finally {
       setLoading(false);
     }
@@ -82,12 +97,12 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
         {mode === 'address' && (
           <div className="mt-3 flex gap-2 shrink-0">
             <label className="flex-1 text-xs text-slate-400">
-              주소
+              주소 또는 아파트 이름
               <input
-                aria-label="실거래가 조회 주소"
+                aria-label="실거래가 조회 주소 또는 아파트 이름"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="예: 인천광역시 검단구 불로동"
+                placeholder="예: 인왕산아이파크, 검단구 불로동"
                 className="mt-1 w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </label>
@@ -98,6 +113,20 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
             >
               {loading ? '검색 중' : '주소 검색'}
             </button>
+          </div>
+        )}
+
+        {candidates.length > 0 && (
+          <div className="mt-2 shrink-0" role="list" aria-label="검색 결과">
+            {candidates.map((c, i) => (
+              <button
+                key={`${c.latitude}-${c.longitude}-${i}`}
+                onClick={() => handlePickCandidate(c)}
+                className="w-full mb-1 p-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 text-left text-xs text-slate-200 truncate"
+              >
+                {c.formattedAddress || c.displayName}
+              </button>
+            ))}
           </div>
         )}
 

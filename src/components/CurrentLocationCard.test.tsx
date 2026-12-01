@@ -33,13 +33,13 @@ describe('CurrentLocationCard', () => {
   it('현재 주소 아래에 실거래가 버튼 두 개를 표시한다', () => {
     render(<CurrentLocationCard {...props} />);
     expect(screen.getByLabelText('현재 위치 실거래가 보기')).toBeDefined();
-    expect(screen.getByLabelText('주소를 입력해 실거래가 보기')).toBeDefined();
+    expect(screen.getByLabelText('주소 또는 아파트 이름으로 실거래가 보기')).toBeDefined();
   });
 
   it('버튼 클릭 시 각각 핸들러를 호출한다', () => {
     render(<CurrentLocationCard {...props} />);
     fireEvent.click(screen.getByLabelText('현재 위치 실거래가 보기'));
-    fireEvent.click(screen.getByLabelText('주소를 입력해 실거래가 보기'));
+    fireEvent.click(screen.getByLabelText('주소 또는 아파트 이름으로 실거래가 보기'));
     expect(props.onOpenTrades).toHaveBeenCalledTimes(1);
     expect(props.onOpenAddressTrades).toHaveBeenCalledTimes(1);
   });

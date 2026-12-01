@@ -139,11 +139,11 @@ export const CurrentLocationCard: React.FC<CurrentLocationCardProps> = ({
             </button>
             <button
               onClick={onOpenAddressTrades}
-              aria-label="주소를 입력해 실거래가 보기"
+              aria-label="주소 또는 아파트 이름으로 실거래가 보기"
               className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-900 border border-slate-700/50 text-slate-200 text-xs font-bold transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               <Search className="w-3.5 h-3.5" aria-hidden="true" />
-              주소로 조회
+              주소·이름 조회
             </button>
           </div>
 

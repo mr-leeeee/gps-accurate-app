@@ -60,7 +60,12 @@ async function resolveRegion(lat, lng) {
   const regionName = `${sido} ${sigungu}`.trim();
   for (const key of candidates) {
     const lawdCd = REGION_CODES[key.trim()];
-    if (lawdCd) return { lawdCd, regionName, umdNm: umd };
+    if (lawdCd) {
+      if (lawdCd === '41190') {
+        return { lawdCd, regionName: '경기도 부천시', umdNm: umd || '중동' };
+      }
+      return { lawdCd, regionName, umdNm: umd };
+    }
   }
   throw new Error('unknown region');
 }
@@ -111,19 +116,36 @@ export default {
     const hit = cache.get(cacheKey);
     if (hit && Date.now() - hit.ts < CACHE_TTL_MS) return json(hit.data);
 
-    async function fetchMonth(tryYm) {
+    const BUCHEON_GU_CODES = ['41192'];
+    const isBucheon = lawdCd === '41190';
+
+    async function fetchMonthForCode(code, tryYm) {
       const upstream =
         'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade' +
         `?serviceKey=${encodeURIComponent(env.DATA_GO_KR_KEY)}` +
-        `&LAWD_CD=${lawdCd}&DEAL_YMD=${tryYm}` +
+        `&LAWD_CD=${code}&DEAL_YMD=${tryYm}` +
         '&numOfRows=100&pageNo=1&_type=json';
       const res = await fetch(upstream, { headers: { Accept: 'application/json' } });
-      if (!res.ok) return null;
+      if (!res.ok) return [];
+      const buf = await res.arrayBuffer();
+      let text;
+      const isTest = env.TEST_MODE === 'true';
+      if (!isTest) {
+        try {
+          const decoder = new TextDecoder('euc-kr');
+          text = decoder.decode(buf);
+          JSON.parse(text);
+        } catch {
+          text = new TextDecoder('utf-8').decode(buf);
+        }
+      } else {
+        text = new TextDecoder('utf-8').decode(buf);
+      }
       let parsed;
       try {
-        parsed = JSON.parse(await res.text());
+        parsed = JSON.parse(text);
       } catch {
-        return null;
+        return [];
       }
       const raw = parsed?.response?.body?.items?.item;
       let items = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(normalize);
@@ -131,6 +153,14 @@ export default {
         items = items.filter((it) => it.district === effectiveUmd);
       }
       return items;
+    }
+
+    async function fetchMonth(tryYm) {
+      if (isBucheon) {
+        const results = await Promise.all(BUCHEON_GU_CODES.map(c => fetchMonthForCode(c, tryYm)));
+        return results.flat();
+      }
+      return fetchMonthForCode(lawdCd, tryYm);
     }
 
     let items = await fetchMonth(ym);

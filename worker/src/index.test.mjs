@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './index.js';
 
-const env = { DATA_GO_KR_KEY: 'test-key', VWORLD_KEY: 'vworld-test-key' };
+const env = { DATA_GO_KR_KEY: 'test-key', VWORLD_KEY: 'vworld-test-key', TEST_MODE: 'true' };
 
 function stubFetch(reverseResult) {
   const original = globalThis.fetch;

@@ -1,8 +1,17 @@
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 import { REGION_CODES } from './regions.js';
+import iconv from 'iconv-lite';
 
 function normalizeUmd(raw) {
   return String(raw || '').replace(/(\d+)(동|로|가)$/, '$2');
+}
+
+function decodeCp949(buf) {
+  try {
+    return iconv.decode(buf, 'cp949');
+  } catch {
+    return new TextDecoder('utf-8').decode(buf);
+  }
 }
 
 const cache = new Map();
@@ -129,33 +138,22 @@ export default {
       const res = await fetch(upstream, { headers: { Accept: 'application/json' } });
       if (!res.ok) return { items: [], raw: null };
       const buf = await res.arrayBuffer();
-      let text;
-      const isTest = env.TEST_MODE === 'true';
-      if (!isTest) {
-        try {
-          const decoder = new TextDecoder('euc-kr');
-          text = decoder.decode(buf);
-          JSON.parse(text);
-        } catch {
-          text = new TextDecoder('utf-8').decode(buf);
-        }
-      } else {
-        text = new TextDecoder('utf-8').decode(buf);
-      }
+      // base64 원본 바이트도 함께 반환 (앱에서 CP949 디코딩용)
+      const rawBase64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+      // CP949/EUC-KR을 UTF-8로 디코딩 (iconv-lite 사용)
+      const text = decodeCp949(buf);
       let parsed;
       try {
         parsed = JSON.parse(text);
       } catch {
-        return { items: [], raw: null };
+        return { items: [], raw: rawBase64 };
       }
       const raw = parsed?.response?.body?.items?.item;
       let items = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(normalize);
       if (effectiveUmd) {
         items = items.filter((it) => it.district === effectiveUmd);
       }
-      // base64 원본 바이트도 함께 반환 (앱에서 EUC-KR 디코딩용)
-      const base64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
-      return { items, raw: base64 };
+      return { items, raw: rawBase64 };
     }
 
     async function fetchMonth(tryYm) {

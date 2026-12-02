@@ -1,5 +1,5 @@
 import { APT_TRADES_PROXY_URL } from '../constants';
-import { parseEucKrResponse } from '../utils/eucKrDecoder';
+import { parseCp949Response } from '../utils/cp949Decoder';
 
 export interface AptTrade {
   name: string;
@@ -17,24 +17,7 @@ export interface AptTradesResult {
   umdNm: string | null;
 }
 
-interface RawApiResponse {
-  response: {
-    body: {
-      items: {
-        item: Array<{
-          aptNm: string;
-          umdNm: string;
-          dealAmount: string;
-          dealYear: number;
-          dealMonth: number;
-          dealDay: number;
-          excluUseAr: number;
-          floor: number;
-        }>;
-      };
-    };
-  };
-}
+
 
 /** 좌표 → 법정동 코드 변환은 Worker가 한다 — 앱은 키 없이 좌표만 보낸다 */
 export async function fetchAptTrades(
@@ -59,20 +42,20 @@ export async function fetchAptTrades(
 
     const data = (await res.json()) as Partial<AptTradesResult> & { rawBase64?: string };
 
-    // rawBase64가 있으면 EUC-KR 디코딩으로 정상 한글 복원
+    // rawBase64가 있으면 CP949 디코딩으로 정상 한글 복원
     if (data.rawBase64) {
-      const parsed = parseEucKrResponse(data.rawBase64) as RawApiResponse | null;
+      const parsed = parseCp949Response(data.rawBase64) as { response?: { body?: { items?: { item?: any[] } } } } | null;
       if (parsed?.response?.body?.items?.item) {
         const rawItems = parsed.response.body.items.item;
         const items = (Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []).map(normalize);
-      const filterUmd = normalizeUmd(umdNm ?? '');
-      return {
-        items: filterUmd ? items.filter((it) => it.district === filterUmd) : items,
-        regionCode: data.regionCode ?? '',
-        regionName: data.regionName ?? '',
-        umdNm: data.umdNm ?? null,
-      };
-    }
+        const filterUmd = normalizeUmd(umdNm ?? '');
+        return {
+          items: filterUmd ? items.filter((it) => it.district === filterUmd) : items,
+          regionCode: data.regionCode ?? '',
+          regionName: data.regionName ?? '',
+          umdNm: data.umdNm ?? null,
+        };
+      }
     }
 
     // 폴백: rawBase64 없거나 파싱 실패 시 기존 파싱 결과 사용 (한글 깨짐)
@@ -88,7 +71,7 @@ export async function fetchAptTrades(
   }
 }
 
-function normalize(item: any): AptTrade {
+function normalize(item: any) {
   const amount = String(item.dealAmount ?? '').replace(/,/g, '').trim();
   const parts = [item.dealYear, item.dealMonth, item.dealDay].filter(Boolean);
   return {

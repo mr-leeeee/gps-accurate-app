@@ -343,6 +343,8 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     container.style.transformOrigin = 'center center';
     container.style.transition = 'transform 0.25s ease-out';
     container.style.transform = isHeadingUpActive ? `rotate(${-heading!}deg)` : 'rotate(0deg)';
+    // 회전 중 빈 공간(블랙 매트) 생김 방지: 지도 크기 재계산
+    map.invalidateSize();
   }, [isHeadingUpActive, heading]);
 
   const toggleHeadingUp = () => {

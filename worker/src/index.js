@@ -1,17 +1,32 @@
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 import { REGION_CODES } from './regions.js';
-import iconv from 'iconv-lite';
 
 function normalizeUmd(raw) {
   return String(raw || '').replace(/(\d+)(동|로|가)$/, '$2');
 }
 
-function decodeCp949(buf) {
-  try {
-    return iconv.decode(buf, 'cp949');
-  } catch {
-    return new TextDecoder('utf-8').decode(buf);
+function hasEucKrData(buf) {
+  // EUC-KR 바이트에서 "aptNm" 또는 "item" 문자열 검색으로 데이터 유무만 확인
+  const bytes = new Uint8Array(buf);
+  // "aptNm" = 61 70 74 4e 6d (ASCII)
+  const target = [0x61, 0x70, 0x74, 0x4e, 0x6d];
+  for (let i = 0; i <= bytes.length - target.length; i++) {
+    let match = true;
+    for (let j = 0; j < target.length; j++) {
+      if (bytes[i + j] !== target[j]) { match = false; break; }
+    }
+    if (match) return true;
   }
+  // "item" = 69 74 65 6d
+  const target2 = [0x69, 0x74, 0x65, 0x6d];
+  for (let i = 0; i <= bytes.length - target2.length; i++) {
+    let match = true;
+    for (let j = 0; j < target2.length; j++) {
+      if (bytes[i + j] !== target2[j]) { match = false; break; }
+    }
+    if (match) return true;
+  }
+  return false;
 }
 
 const cache = new Map();
@@ -136,30 +151,19 @@ export default {
         `&LAWD_CD=${code}&DEAL_YMD=${tryYm}` +
         '&numOfRows=100&pageNo=1&_type=json';
       const res = await fetch(upstream, { headers: { Accept: 'application/json' } });
-      if (!res.ok) return { items: [], raw: null };
+      if (!res.ok) return { hasData: false, raw: null };
       const buf = await res.arrayBuffer();
-      // base64 원본 바이트도 함께 반환 (앱에서 CP949 디코딩용)
       const rawBase64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
-      // CP949/EUC-KR을 UTF-8로 디코딩 (iconv-lite 사용)
-      const text = decodeCp949(buf);
-      let parsed;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        return { items: [], raw: rawBase64 };
-      }
-      const raw = parsed?.response?.body?.items?.item;
-      let items = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(normalize);
-      if (effectiveUmd) {
-        items = items.filter((it) => it.district === effectiveUmd);
-      }
-      return { items, raw: rawBase64 };
+      const hasData = hasEucKrData(buf);
+      return { hasData, raw: rawBase64 };
     }
 
     async function fetchMonth(tryYm) {
       if (isBucheon) {
         const results = await Promise.all(BUCHEON_GU_CODES.map(c => fetchMonthForCode(c, tryYm)));
-        return results.flat();
+        const hasAny = results.some(r => r.hasData);
+        const firstRaw = results.find(r => r.hasData)?.raw;
+        return { hasData: hasAny, raw: firstRaw };
       }
       return fetchMonthForCode(lawdCd, tryYm);
     }
@@ -168,14 +172,14 @@ export default {
     let finalYm = ym;
     let lastRaw = result.raw;
 
-    if (!result.items || result.items.length === 0) {
+    if (!result.hasData) {
       const [y, m] = [Number(ym.slice(0, 4)), Number(ym.slice(4, 6))];
-      for (let i = 1; i <= 36; i++) {
+      for (let i = 1; i <= 60; i++) {
         let py = y, pm = m - i;
         if (pm <= 0) { py -= 1; pm += 12; }
         const tryYm = `${py}${String(pm).padStart(2, '0')}`;
         result = await fetchMonth(tryYm);
-        if (result.items && result.items.length > 0) {
+        if (result.hasData) {
           finalYm = tryYm;
           lastRaw = result.raw;
           break;
@@ -188,8 +192,8 @@ export default {
       regionName,
       umdNm: effectiveUmd || null,
       yearMonth: finalYm,
-      count: (result.items ?? []).length,
-      items: result.items ?? [],
+      count: 0,
+      items: [],
       rawBase64: lastRaw,
     };
     cache.set(cacheKey, { ts: Date.now(), data });

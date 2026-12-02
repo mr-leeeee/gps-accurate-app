@@ -5,30 +5,6 @@ function normalizeUmd(raw) {
   return String(raw || '').replace(/(\d+)(동|로|가)$/, '$2');
 }
 
-function hasEucKrData(buf) {
-  // EUC-KR 바이트에서 "aptNm" 또는 "item" 문자열 검색으로 데이터 유무만 확인
-  const bytes = new Uint8Array(buf);
-  // "aptNm" = 61 70 74 4e 6d (ASCII)
-  const target = [0x61, 0x70, 0x74, 0x4e, 0x6d];
-  for (let i = 0; i <= bytes.length - target.length; i++) {
-    let match = true;
-    for (let j = 0; j < target.length; j++) {
-      if (bytes[i + j] !== target[j]) { match = false; break; }
-    }
-    if (match) return true;
-  }
-  // "item" = 69 74 65 6d
-  const target2 = [0x69, 0x74, 0x65, 0x6d];
-  for (let i = 0; i <= bytes.length - target2.length; i++) {
-    let match = true;
-    for (let j = 0; j < target2.length; j++) {
-      if (bytes[i + j] !== target2[j]) { match = false; break; }
-    }
-    if (match) return true;
-  }
-  return false;
-}
-
 const cache = new Map();
 const regionCache = new Map();
 
@@ -137,7 +113,7 @@ export default {
     if (!/^\d{5}$/.test(lawdCd)) return json({ error: 'lawdCd must be 5 digits' }, 400);
     if (!env.DATA_GO_KR_KEY) return json({ error: 'server key not configured' }, 500);
 
-    const cacheKey = `v14:${lawdCd}:${ym}`;
+    const cacheKey = `v15:${lawdCd}:${ym}`;
     const hit = cache.get(cacheKey);
     if (hit && Date.now() - hit.ts < CACHE_TTL_MS) return json(hit.data);
 
@@ -151,37 +127,33 @@ export default {
         `&LAWD_CD=${code}&DEAL_YMD=${tryYm}` +
         '&numOfRows=100&pageNo=1&_type=json';
       const res = await fetch(upstream, { headers: { Accept: 'application/json' } });
-      if (!res.ok) return { hasData: false, raw: null };
-      const buf = await res.arrayBuffer();
-      const rawBase64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
-      const hasData = hasEucKrData(buf);
-      return { hasData, raw: rawBase64 };
+      if (!res.ok) return [];
+      // data.go.kr의 _type=json 응답은 UTF-8 JSON이다 (CP949 아님)
+      const parsed = await res.json().catch(() => null);
+      const raw = parsed?.response?.body?.items?.item;
+      return (Array.isArray(raw) ? raw : raw ? [raw] : []).map(normalize);
     }
 
     async function fetchMonth(tryYm) {
       if (isBucheon) {
-        const results = await Promise.all(BUCHEON_GU_CODES.map(c => fetchMonthForCode(c, tryYm)));
-        const hasAny = results.some(r => r.hasData);
-        const firstRaw = results.find(r => r.hasData)?.raw;
-        return { hasData: hasAny, raw: firstRaw };
+        const results = await Promise.all(BUCHEON_GU_CODES.map((c) => fetchMonthForCode(c, tryYm)));
+        return results.flat();
       }
       return fetchMonthForCode(lawdCd, tryYm);
     }
 
-    let result = await fetchMonth(ym);
+    let items = await fetchMonth(ym);
     let finalYm = ym;
-    let lastRaw = result.raw;
 
-    if (!result.hasData) {
+    if (items.length === 0) {
       const [y, m] = [Number(ym.slice(0, 4)), Number(ym.slice(4, 6))];
       for (let i = 1; i <= 60; i++) {
         let py = y, pm = m - i;
         if (pm <= 0) { py -= 1; pm += 12; }
         const tryYm = `${py}${String(pm).padStart(2, '0')}`;
-        result = await fetchMonth(tryYm);
-        if (result.hasData) {
+        items = await fetchMonth(tryYm);
+        if (items.length > 0) {
           finalYm = tryYm;
-          lastRaw = result.raw;
           break;
         }
       }
@@ -192,9 +164,8 @@ export default {
       regionName,
       umdNm: effectiveUmd || null,
       yearMonth: finalYm,
-      count: 0,
-      items: [],
-      rawBase64: lastRaw,
+      count: items.length,
+      items,
     };
     cache.set(cacheKey, { ts: Date.now(), data });
     return json(data);

@@ -1,5 +1,4 @@
 import { APT_TRADES_PROXY_URL } from '../constants';
-import { parseCp949Response } from '../utils/cp949Decoder';
 
 export interface AptTrade {
   name: string;
@@ -16,7 +15,6 @@ export interface AptTradesResult {
   regionName: string;
   umdNm: string | null;
 }
-
 
 
 /** 좌표 → 법정동 코드 변환은 Worker가 한다 — 앱은 키 없이 좌표만 보낸다 */
@@ -40,25 +38,9 @@ export async function fetchAptTrades(
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) throw new Error(`실거래가 조회 실패 (${res.status})`);
 
-    const data = (await res.json()) as Partial<AptTradesResult> & { rawBase64?: string };
+    const data = (await res.json()) as Partial<AptTradesResult>;
 
-    // rawBase64가 있으면 CP949 디코딩으로 정상 한글 복원
-    if (data.rawBase64) {
-      const parsed = parseCp949Response(data.rawBase64) as { response?: { body?: { items?: { item?: any[] } } } } | null;
-      if (parsed?.response?.body?.items?.item) {
-        const rawItems = parsed.response.body.items.item;
-        const items = (Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []).map(normalize);
-        const filterUmd = normalizeUmd(umdNm ?? '');
-        return {
-          items: filterUmd ? items.filter((it) => it.district === filterUmd) : items,
-          regionCode: data.regionCode ?? '',
-          regionName: data.regionName ?? '',
-          umdNm: data.umdNm ?? null,
-        };
-      }
-    }
-
-    // 폴백: rawBase64 없거나 파싱 실패 시 기존 파싱 결과 사용 (한글 깨짐)
+    // Worker가 UTF-8로 정제한 items를 그대로 사용
     if (!Array.isArray(data.items)) throw new Error('실거래가 응답 형식이 올바르지 않습니다.');
     return {
       items: data.items,
@@ -69,23 +51,4 @@ export async function fetchAptTrades(
   } finally {
     clearTimeout(timeoutId);
   }
-}
-
-function normalize(item: any) {
-  const amount = String(item.dealAmount ?? '').replace(/,/g, '').trim();
-  const parts = [item.dealYear, item.dealMonth, item.dealDay].filter(Boolean);
-  return {
-    name: item.aptNm ?? '',
-    district: item.umdNm ?? '',
-    amount: amount ? Number(amount) : null,
-    date: parts.length
-      ? `${parts[0]}-${String(parts[1] ?? '').padStart(2, '0')}-${String(parts[2] ?? '').padStart(2, '0')}`
-      : '',
-    area: item.excluUseAr ? Number(item.excluUseAr) : null,
-    floor: item.floor ? Number(item.floor) : null,
-  };
-}
-
-function normalizeUmd(raw: string): string {
-  return String(raw || '').replace(/(\d+)(동|로|가)$/, '$2');
 }

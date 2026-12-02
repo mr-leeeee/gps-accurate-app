@@ -108,7 +108,8 @@ export default {
         }
       }
     }
-    const effectiveUmd = normalizeUmd(filterUmd || resolvedUmd);
+    // 필터는 사용자가 직접 입력한 umdNm(filterUmd)만 적용, 역지오코딩 결과는 필터로 쓰지 않음
+    const effectiveUmd = normalizeUmd(filterUmd);
     if (!/^\d{5}$/.test(lawdCd)) return json({ error: 'lawdCd must be 5 digits' }, 400);
     if (!env.DATA_GO_KR_KEY) return json({ error: 'server key not configured' }, 500);
 

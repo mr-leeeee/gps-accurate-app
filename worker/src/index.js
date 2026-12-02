@@ -127,7 +127,7 @@ export default {
         `&LAWD_CD=${code}&DEAL_YMD=${tryYm}` +
         '&numOfRows=100&pageNo=1&_type=json';
       const res = await fetch(upstream, { headers: { Accept: 'application/json' } });
-      if (!res.ok) return [];
+      if (!res.ok) return { items: [], raw: null };
       const buf = await res.arrayBuffer();
       let text;
       const isTest = env.TEST_MODE === 'true';
@@ -146,14 +146,16 @@ export default {
       try {
         parsed = JSON.parse(text);
       } catch {
-        return [];
+        return { items: [], raw: null };
       }
       const raw = parsed?.response?.body?.items?.item;
       let items = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(normalize);
       if (effectiveUmd) {
         items = items.filter((it) => it.district === effectiveUmd);
       }
-      return items;
+      // base64 원본 바이트도 함께 반환 (앱에서 EUC-KR 디코딩용)
+      const base64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+      return { items, raw: base64 };
     }
 
     async function fetchMonth(tryYm) {
@@ -164,18 +166,20 @@ export default {
       return fetchMonthForCode(lawdCd, tryYm);
     }
 
-    let items = await fetchMonth(ym);
+    let result = await fetchMonth(ym);
     let finalYm = ym;
+    let lastRaw = result.raw;
 
-    if (!items || items.length === 0) {
+    if (!result.items || result.items.length === 0) {
       const [y, m] = [Number(ym.slice(0, 4)), Number(ym.slice(4, 6))];
       for (let i = 1; i <= 36; i++) {
         let py = y, pm = m - i;
         if (pm <= 0) { py -= 1; pm += 12; }
         const tryYm = `${py}${String(pm).padStart(2, '0')}`;
-        items = await fetchMonth(tryYm);
-        if (items && items.length > 0) {
+        result = await fetchMonth(tryYm);
+        if (result.items && result.items.length > 0) {
           finalYm = tryYm;
+          lastRaw = result.raw;
           break;
         }
       }
@@ -186,8 +190,9 @@ export default {
       regionName,
       umdNm: effectiveUmd || null,
       yearMonth: finalYm,
-      count: (items ?? []).length,
-      items: items ?? [],
+      count: (result.items ?? []).length,
+      items: result.items ?? [],
+      rawBase64: lastRaw,
     };
     cache.set(cacheKey, { ts: Date.now(), data });
     return json(data);

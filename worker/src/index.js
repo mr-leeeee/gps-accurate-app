@@ -137,7 +137,7 @@ export default {
     if (!/^\d{5}$/.test(lawdCd)) return json({ error: 'lawdCd must be 5 digits' }, 400);
     if (!env.DATA_GO_KR_KEY) return json({ error: 'server key not configured' }, 500);
 
-    const cacheKey = `${lawdCd}:${ym}`;
+    const cacheKey = `v14:${lawdCd}:${ym}`;
     const hit = cache.get(cacheKey);
     if (hit && Date.now() - hit.ts < CACHE_TTL_MS) return json(hit.data);
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchAptTrades } from './aptTradesService';
+import { fetchAptTrades, dedupeLatest } from './aptTradesService';
 import { APT_TRADES_PROXY_URL } from '../constants';
 
 describe('fetchAptTrades', () => {
@@ -26,6 +26,18 @@ describe('fetchAptTrades', () => {
     );
     expect(result.regionName).toBe('인천광역시 검단구');
     expect(result.items[0].name).toBe('래미안');
+  });
+
+  it('같은 아파트·같은 면적은 가장 최근 거래만 남긴다', () => {
+    const items = [
+      { name: '래미안', district: '불로동', amount: 1, date: '2025-01-01', area: 84.9, floor: 1 },
+      { name: '래미안', district: '불로동', amount: 2, date: '2025-06-01', area: 84.9, floor: 2 },
+      { name: '래미안', district: '불로동', amount: 3, date: '2025-03-01', area: 59.9, floor: 3 },
+    ];
+    const out = dedupeLatest(items);
+    expect(out).toHaveLength(2);
+    expect(out[0].amount).toBe(2); // 가장 최근(2025-06)이 맨 위
+    expect(out[1].amount).toBe(3); // 다른 면적은 유지
   });
 
   it('잘못된 연월은 요청 전에 거부한다', async () => {

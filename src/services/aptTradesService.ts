@@ -50,7 +50,7 @@ export async function fetchAptTrades(
     // Worker가 UTF-8로 정제한 items를 그대로 사용
     if (!Array.isArray(data.items)) throw new Error('실거래가 응답 형식이 올바르지 않습니다.');
     return {
-      items: data.items,
+      items: dedupeLatest(data.items),
       regionCode: data.regionCode ?? '',
       regionName: data.regionName ?? '',
       umdNm: data.umdNm ?? null,
@@ -121,13 +121,24 @@ export async function fetchAptTradesPeriod(
     } catch {}
   }
 
-  // 최신 거래가 위로
-  allItems.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  // 같은 아파트·같은 면적은 가장 최근 거래만 남긴다
+  const items = dedupeLatest(allItems);
 
   return {
-    items: allItems,
+    items,
     regionCode: finalRegionCode,
     regionName: finalRegionName,
     umdNm: finalUmdNm,
   };
+}
+
+/** 같은 아파트명+면적 중 날짜가 가장 최근인 거래만 남긴다 */
+export function dedupeLatest(items: AptTrade[]): AptTrade[] {
+  const byKey = new Map<string, AptTrade>();
+  for (const it of items) {
+    const key = `${it.name}|${it.area ?? ''}`;
+    const prev = byKey.get(key);
+    if (!prev || it.date > prev.date) byKey.set(key, it);
+  }
+  return [...byKey.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }

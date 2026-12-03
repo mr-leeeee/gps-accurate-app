@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Building2, MapPin } from 'lucide-react';
 import { fetchAptTrades, type AptTradesResult } from '../services/aptTradesService';
-import { searchAndValidateAddress, type AddressSearchResult } from '../services/locationService';
 
 export interface TradesPoint {
   latitude: number;
@@ -11,7 +10,7 @@ export interface TradesPoint {
 
 interface AptTradesModalProps {
   isOpen: boolean;
-  mode: 'current' | 'address' | 'map';
+  mode: 'current' | 'map';
   location: TradesPoint | null;
   onClose: () => void;
 }
@@ -23,67 +22,31 @@ function lastMonth(): string {
 }
 
 export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, location, onClose }) => {
-  const [ym, setYm] = useState(lastMonth);
-  const [address, setAddress] = useState('');
-  const [addressLabel, setAddressLabel] = useState('');
-  const [candidates, setCandidates] = useState<AddressSearchResult[]>([]);
+  const [ym, setYm] = useState(lastMonth());
   const [result, setResult] = useState<AptTradesResult | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [resolvedUmd, setResolvedUmd] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen || mode === 'address' || !location) return;
+    if (!isOpen || !location) return;
     let cancelled = false;
     setLoading(true);
     setError('');
     setResult(null);
-    fetchAptTrades(location.latitude, location.longitude, ym, resolvedUmd || undefined)
+    fetchAptTrades(location.latitude, location.longitude, ym, undefined)
       .then((r) => {
         if (!cancelled) {
           setResult(r);
-          if (r.umdNm) setResolvedUmd(r.umdNm);
         }
       })
-      .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : '실거래가를 불러오지 못했습니다.'))
-      .finally(() => !cancelled && setLoading(false));
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : '실거래가를 불러오지 못했습니다.'))
+      .finally(() => setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [isOpen, mode, location?.latitude, location?.longitude, ym, resolvedUmd]);
+  }, [isOpen, location?.latitude, location?.longitude, ym]);
 
   if (!isOpen) return null;
-
-  const handleAddressSearch = async () => {
-    setLoading(true);
-    setError('');
-    setResult(null);
-    setCandidates([]);
-    setAddressLabel('');
-    try {
-      const found = await searchAndValidateAddress(address.trim());
-      if (found.length === 0) throw new Error('주소 또는 아파트 이름을 찾지 못했습니다.');
-      setCandidates(found.slice(0, 5));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '검색하지 못했습니다.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handlePickCandidate = async (target: AddressSearchResult) => {
-    setCandidates([]);
-    setLoading(true);
-    setError('');
-    setAddressLabel(target.formattedAddress || target.displayName);
-    try {
-      setResult(await fetchAptTrades(target.latitude, target.longitude, ym));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '실거래가를 불러오지 못했습니다.');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
@@ -96,11 +59,7 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
             <div className="min-w-0">
               <h3 className="text-base font-bold text-white">아파트 실거래가</h3>
               <p className="text-xs text-slate-400 truncate max-w-[240px]">
-                {mode === 'map'
-                  ? '지도에서 선택한 위치'
-                  : mode === 'current'
-                    ? location?.address || '현재 위치'
-                    : addressLabel || '주소로 조회'}
+                {mode === 'map' ? '지도에서 선택한 위치' : '현재 위치'}
               </p>
             </div>
           </div>
@@ -109,42 +68,6 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
           </button>
         </div>
 
-        {mode === 'address' && (
-          <div className="mt-3 flex gap-2 shrink-0">
-            <label className="flex-1 text-xs text-slate-400">
-              주소 또는 아파트 이름
-              <input
-                aria-label="실거래가 조회 주소 또는 아파트 이름"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="예: 인왕산아이파크, 검단구 불로동"
-                className="mt-1 w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </label>
-            <button
-              onClick={handleAddressSearch}
-              disabled={loading}
-              className="self-end w-24 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-bold transition"
-            >
-              {loading ? '검색 중' : '주소 검색'}
-            </button>
-          </div>
-        )}
-
-        {candidates.length > 0 && (
-          <div className="mt-2 shrink-0" role="list" aria-label="검색 결과">
-            {candidates.map((c, i) => (
-              <button
-                key={`${c.latitude}-${c.longitude}-${i}`}
-                onClick={() => handlePickCandidate(c)}
-                className="w-full mb-1 p-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 text-left text-xs text-slate-200 truncate"
-              >
-                {c.formattedAddress || c.displayName}
-              </button>
-            ))}
-          </div>
-        )}
-
         <div className="mt-3 flex gap-2 items-end shrink-0">
           <label className="flex-1 text-xs text-slate-400">
             거래 연월
@@ -152,7 +75,7 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
               aria-label="거래 연월"
               inputMode="numeric"
               value={ym}
-              onChange={(e) => setYm(e.target.value)}
+              onChange={(e) => setYm(String(e.target.value).replace(/[^0-9]/g).padStart(6, '0').slice(0, 6))}
               placeholder="YYYYMM"
               className="mt-1 w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />

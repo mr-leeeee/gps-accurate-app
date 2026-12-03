@@ -71,6 +71,9 @@ export async function fetchAptTradesPeriod(
   if (!/^\d{6}$/.test(fromYm)) throw new Error('시작 연월을 YYYYMM 형식으로 입력하세요.');
   if (!/^\d{6}$/.test(toYm)) throw new Error('끝 연월을 YYYYMM 형식으로 입력하세요.');
   if (Number(fromYm) > Number(toYm)) throw new Error('시작 월은 끝 월보다 앞서어야 합니다.');
+  const span = (Number(toYm.slice(0, 4)) - Number(fromYm.slice(0, 4))) * 12
+    + (Number(toYm.slice(4, 6)) - Number(fromYm.slice(4, 6)));
+  if (span > 59) throw new Error('검색 기간은 최대 60개월까지 가능합니다.');
 
   const allItems: AptTrade[] = [];
   let finalRegionCode = '';

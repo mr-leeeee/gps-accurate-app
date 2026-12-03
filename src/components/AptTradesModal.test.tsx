@@ -74,4 +74,29 @@ describe('AptTradesModal', () => {
     );
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('ym=202602&exact=1'), expect.anything());
   });
+
+  it('이름 필터로 목록을 좁힌다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          regionCode: '28290',
+          regionName: '인천광역시 검단구',
+          items: [
+            { name: '래미안', district: '불로동', amount: 50000, date: '2026-08-01', area: 84.9, floor: 1 },
+            { name: '자이', district: '불로동', amount: 90000, date: '2026-08-02', area: 59.9, floor: 2 },
+          ],
+        }),
+      })
+    );
+    render(<AptTradesModal isOpen mode="current" location={location} onClose={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByText('래미안')).toBeDefined());
+    fireEvent.click(screen.getByText(/필터/));
+    fireEvent.change(screen.getByLabelText('아파트 이름 필터'), { target: { value: '자이' } });
+
+    expect(screen.queryByText('래미안')).toBeNull();
+    expect(screen.getByText('자이')).toBeDefined();
+  });
 });

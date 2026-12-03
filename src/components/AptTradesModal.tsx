@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { X, Building2, MapPin, CalendarRange } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { X, Building2, MapPin, CalendarRange, SlidersHorizontal } from 'lucide-react';
 import { fetchAptTrades, fetchAptTradesPeriod, type AptTradesResult } from '../services/aptTradesService';
 import { searchAndValidateAddress, type AddressSearchResult } from '../services/locationService';
 
@@ -37,6 +37,40 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
   const [result, setResult] = useState<AptTradesResult | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // 목록 필터 (조회 결과를 앱에서 걸러냄)
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [fName, setFName] = useState('');
+  const [fMinPrice, setFMinPrice] = useState('');
+  const [fMaxPrice, setFMaxPrice] = useState('');
+  const [fMinArea, setFMinArea] = useState('');
+  const [fMaxArea, setFMaxArea] = useState('');
+
+  const filteredItems = useMemo(() => {
+    if (!result) return [];
+    const name = fName.trim().toLowerCase();
+    const minP = fMinPrice ? Number(fMinPrice) : null;
+    const maxP = fMaxPrice ? Number(fMaxPrice) : null;
+    const minA = fMinArea ? Number(fMinArea) : null;
+    const maxA = fMaxArea ? Number(fMaxArea) : null;
+    return result.items.filter((it) => {
+      if (name && !it.name.toLowerCase().includes(name)) return false;
+      if (minP !== null && (it.amount === null || it.amount < minP)) return false;
+      if (maxP !== null && (it.amount === null || it.amount > maxP)) return false;
+      if (minA !== null && (it.area === null || it.area < minA)) return false;
+      if (maxA !== null && (it.area === null || it.area > maxA)) return false;
+      return true;
+    });
+  }, [result, fName, fMinPrice, fMaxPrice, fMinArea, fMaxArea]);
+
+  const filterActive = Boolean(fName || fMinPrice || fMaxPrice || fMinArea || fMaxArea);
+  const resetFilters = () => {
+    setFName('');
+    setFMinPrice('');
+    setFMaxPrice('');
+    setFMinArea('');
+    setFMaxArea('');
+  };
 
   // 좌표(현재/지도) 조회 — 기간 모드면 시작~끝, 아니면 단일 월
   useEffect(() => {
@@ -159,13 +193,26 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
         <div className="mt-3 shrink-0">
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs text-slate-400">{periodMode ? '거래 기간' : '거래 연월'}</span>
-            <button
-              onClick={() => setPeriodMode((p) => !p)}
-              className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 transition"
-            >
-              <CalendarRange className="w-3.5 h-3.5" />
-              {periodMode ? '단일 월' : '기간 설정'}
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setFilterOpen((v) => !v)}
+                className={`flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg border transition ${
+                  filterActive
+                    ? 'bg-emerald-600/30 border-emerald-500/60 text-emerald-200'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                필터{filterActive ? ' ●' : ''}
+              </button>
+              <button
+                onClick={() => setPeriodMode((p) => !p)}
+                className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 transition"
+              >
+                <CalendarRange className="w-3.5 h-3.5" />
+                {periodMode ? '단일 월' : '기간 설정'}
+              </button>
+            </div>
           </div>
           {periodMode ? (
             <div className="flex items-center gap-2">
@@ -208,6 +255,61 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
           {loading && <span className="mt-1 inline-block text-[11px] text-emerald-300">조회 중...</span>}
         </div>
 
+        {filterOpen && (
+          <div className="mt-2 p-3 rounded-xl bg-slate-800/50 border border-slate-700/60 shrink-0 space-y-2">
+            <input
+              aria-label="아파트 이름 필터"
+              value={fName}
+              onChange={(e) => setFName(e.target.value)}
+              placeholder="아파트 이름"
+              className="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <div className="flex items-center gap-2">
+              <input
+                aria-label="최소 가격"
+                inputMode="numeric"
+                value={fMinPrice}
+                onChange={(e) => setFMinPrice(e.target.value.replace(/[^0-9]/g, ''))}
+                placeholder="최소 만원"
+                className="flex-1 min-w-0 rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <span className="text-slate-500">~</span>
+              <input
+                aria-label="최대 가격"
+                inputMode="numeric"
+                value={fMaxPrice}
+                onChange={(e) => setFMaxPrice(e.target.value.replace(/[^0-9]/g, ''))}
+                placeholder="최대 만원"
+                className="flex-1 min-w-0 rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                aria-label="최소 면적"
+                inputMode="decimal"
+                value={fMinArea}
+                onChange={(e) => setFMinArea(e.target.value.replace(/[^0-9.]/g, ''))}
+                placeholder="최소 ㎡"
+                className="flex-1 min-w-0 rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <span className="text-slate-500">~</span>
+              <input
+                aria-label="최대 면적"
+                inputMode="decimal"
+                value={fMaxArea}
+                onChange={(e) => setFMaxArea(e.target.value.replace(/[^0-9.]/g, ''))}
+                placeholder="최대 ㎡"
+                className="flex-1 min-w-0 rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            {filterActive && (
+              <button onClick={resetFilters} className="text-[11px] text-slate-400 hover:text-white underline">
+                필터 초기화
+              </button>
+            )}
+          </div>
+        )}
+
         {result && (
           <p className="mt-2 text-[11px] text-emerald-300 font-semibold shrink-0 flex items-center gap-1 flex-wrap">
             <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
@@ -221,11 +323,17 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
           {result && result.items.length === 0 && (
             <p className="text-xs text-slate-400 text-center py-6">해당 기간의 실거래가가 없습니다.</p>
           )}
-          {result && result.items.length > 0 && (
+          {result && result.items.length > 0 && filteredItems.length === 0 && (
+            <p className="text-xs text-slate-400 text-center py-6">필터 조건에 맞는 거래가 없습니다.</p>
+          )}
+          {result && filteredItems.length > 0 && (
             <>
-              <p className="text-xs text-slate-400 mb-2">총 {result.items.length}건</p>
+              <p className="text-xs text-slate-400 mb-2">
+                총 {filteredItems.length}건
+                {filterActive && <span className="text-slate-500"> / 전체 {result.items.length}건</span>}
+              </p>
               <ul className="space-y-1.5" aria-label="실거래가 목록">
-                {result.items.map((item, i) => (
+                {filteredItems.map((item, i) => (
                   <li key={`${item.name}-${item.floor}-${i}`} className="p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/60">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-slate-100 truncate">{item.name}</span>

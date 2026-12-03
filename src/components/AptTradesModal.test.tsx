@@ -66,8 +66,8 @@ describe('AptTradesModal', () => {
     render(<AptTradesModal isOpen mode="current" location={location} onClose={vi.fn()} />);
 
     fireEvent.click(screen.getByText('기간 설정'));
-    fireEvent.change(screen.getByLabelText('검색 시작 월'), { target: { value: '202601' } });
-    fireEvent.change(screen.getByLabelText('검색 종료 월'), { target: { value: '202602' } });
+    fireEvent.change(screen.getByLabelText('검색 시작 월'), { target: { value: '2026-01' } });
+    fireEvent.change(screen.getByLabelText('검색 종료 월'), { target: { value: '2026-02' } });
 
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(expect.stringContaining('ym=202601&exact=1'), expect.anything())

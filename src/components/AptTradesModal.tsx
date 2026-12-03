@@ -22,9 +22,9 @@ function lastMonth(): string {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function cleanYm(v: string): string {
-  return String(v).replace(/[^0-9]/g, '').padStart(6, '0').slice(0, 6);
-}
+// YYYYMM ↔ input[type=month] 값(YYYY-MM)
+const toMonthValue = (ym: string) => `${ym.slice(0, 4)}-${ym.slice(4, 6)}`;
+const fromMonthValue = (v: string) => (v ? v.replace('-', '') : '');
 
 export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, location, onClose }) => {
   const [ym, setYm] = useState(lastMonth());
@@ -170,30 +170,38 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
           {periodMode ? (
             <div className="flex items-center gap-2">
               <input
+                type="month"
                 aria-label="검색 시작 월"
-                inputMode="numeric"
-                value={fromYm}
-                onChange={(e) => setFromYm(cleanYm(e.target.value))}
-                placeholder="시작 YYYYMM"
+                value={toMonthValue(fromYm)}
+                max={toMonthValue(toYm)}
+                onChange={(e) => {
+                  const v = fromMonthValue(e.target.value);
+                  if (v) setFromYm(v);
+                }}
                 className="flex-1 min-w-0 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               <span className="text-slate-500">~</span>
               <input
+                type="month"
                 aria-label="검색 종료 월"
-                inputMode="numeric"
-                value={toYm}
-                onChange={(e) => setToYm(cleanYm(e.target.value))}
-                placeholder="끝 YYYYMM"
+                value={toMonthValue(toYm)}
+                min={toMonthValue(fromYm)}
+                onChange={(e) => {
+                  const v = fromMonthValue(e.target.value);
+                  if (v) setToYm(v);
+                }}
                 className="flex-1 min-w-0 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
           ) : (
             <input
+              type="month"
               aria-label="거래 연월"
-              inputMode="numeric"
-              value={ym}
-              onChange={(e) => setYm(cleanYm(e.target.value))}
-              placeholder="YYYYMM"
+              value={toMonthValue(ym)}
+              onChange={(e) => {
+                const v = fromMonthValue(e.target.value);
+                if (v) setYm(v);
+              }}
               className="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           )}

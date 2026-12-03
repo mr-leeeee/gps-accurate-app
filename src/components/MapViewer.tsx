@@ -371,7 +371,7 @@ export const MapViewer: React.FC<MapViewerProps> = ({
         className="w-full h-full"
         style={{
           transformOrigin: 'center center',
-          transform: isHeadingUpActive ? 'scale(1.45)' : 'scale(1)',
+          transform: isHeadingUpActive ? 'scale(3)' : 'scale(1)',
         }}
       >
         <div ref={mapContainerRef} data-testid="map-container" className="w-full h-full" />

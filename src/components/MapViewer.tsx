@@ -343,7 +343,19 @@ export const MapViewer: React.FC<MapViewerProps> = ({
     container.style.transformOrigin = 'center center';
     container.style.transition = 'transform 0.25s ease-out';
     container.style.transform = isHeadingUpActive ? `rotate(${-heading!}deg)` : 'rotate(0deg)';
-    // 회전 중 빈 공간(블랙 매트) 생김 방지: 지도 크기 재계산
+    // 축척(보이는 크기)은 그대로 두고 실제 지도 영역만 3배로 넓힌다 → 회전해도 모서리 빈 공간 없음
+    if (isHeadingUpActive) {
+      Object.assign(container.style, {
+        position: 'absolute',
+        left: '-100%',
+        top: '-100%',
+        width: '300%',
+        height: '300%',
+      });
+    } else {
+      Object.assign(container.style, { position: '', left: '', top: '', width: '', height: '' });
+    }
+    // 크기가 바뀌었으니 넓어진 영역만큼 타일을 다시 계산
     map.invalidateSize();
   }, [isHeadingUpActive, heading]);
 
@@ -365,17 +377,8 @@ export const MapViewer: React.FC<MapViewerProps> = ({
           : 'h-64 sm:h-72 rounded-2xl'
       } overflow-hidden shadow-lg border ${isFullscreen ? 'border-transparent' : 'border-slate-700/60'}`}
     >
-      {/* 확대는 즉시 적용하고 회전만 부드럽게 돌려, 회전 중간 각도에서도 빈 공간이 생기지 않게 한다 */}
-      <div
-        data-testid="map-scale-layer"
-        className="w-full h-full"
-        style={{
-          transformOrigin: 'center center',
-          transform: isHeadingUpActive ? 'scale(3)' : 'scale(1)',
-        }}
-      >
-        <div ref={mapContainerRef} data-testid="map-container" className="w-full h-full" />
-      </div>
+      {/* 헤딩업일 때는 축척은 그대로 두고 지도 영역만 3배로 넓혀, 회전해도 모서리가 드러나지 않게 한다 */}
+      <div ref={mapContainerRef} data-testid="map-container" className="w-full h-full" />
 
       {/* 경로 활성화 중일 때 안내 뱃지 및 경로 해제 버튼 */}
       {routeCoordinates && routeCoordinates.length > 0 && (

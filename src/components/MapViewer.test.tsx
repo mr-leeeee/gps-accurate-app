@@ -115,8 +115,9 @@ describe('MapViewer 빠른 메뉴', () => {
     expect(container.style.transform).toContain('rotate(-90deg)');
     expect(container.style.transform).not.toContain('scale');
 
-    // 확대 레이어는 즉시 1.45배로 커져 회전 중간 각도에도 빈 공간이 없다
-    expect(screen.getByTestId('map-scale-layer').style.transform).toContain('scale(3)');
+    // 지도 영역 자체를 3배로 넓혀(축척은 그대로) 회전 중간 각도에도 빈 공간이 없다
+    expect(container.style.width).toBe('300%');
+    expect(container.style.height).toBe('300%');
   });
 
   it('레이어가 지도 → 위성 → 지도 순으로 전환된다', () => {

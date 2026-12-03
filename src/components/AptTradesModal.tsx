@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { X, Building2, MapPin } from 'lucide-react';
-import { fetchAptTrades, type AptTradesResult } from '../services/aptTradesService';
+import { X, Building2, MapPin, CalendarRange } from 'lucide-react';
+import { fetchAptTrades, fetchAptTradesPeriod, type AptTradesResult } from '../services/aptTradesService';
+import { searchAndValidateAddress, type AddressSearchResult } from '../services/locationService';
 
 export interface TradesPoint {
   latitude: number;
@@ -10,7 +11,7 @@ export interface TradesPoint {
 
 interface AptTradesModalProps {
   isOpen: boolean;
-  mode: 'current' | 'map';
+  mode: 'current' | 'address' | 'map';
   location: TradesPoint | null;
   onClose: () => void;
 }
@@ -21,32 +22,79 @@ function lastMonth(): string {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function cleanYm(v: string): string {
+  return String(v).replace(/[^0-9]/g, '').padStart(6, '0').slice(0, 6);
+}
+
 export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, location, onClose }) => {
   const [ym, setYm] = useState(lastMonth());
+  const [periodMode, setPeriodMode] = useState(false);
+  const [fromYm, setFromYm] = useState(lastMonth());
+  const [toYm, setToYm] = useState(lastMonth());
+  const [address, setAddress] = useState('');
+  const [addressLabel, setAddressLabel] = useState('');
+  const [candidates, setCandidates] = useState<AddressSearchResult[]>([]);
   const [result, setResult] = useState<AptTradesResult | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // 좌표(현재/지도) 조회 — 기간 모드면 시작~끝, 아니면 단일 월
   useEffect(() => {
-    if (!isOpen || !location) return;
+    if (!isOpen || mode === 'address' || !location) return;
     let cancelled = false;
     setLoading(true);
     setError('');
     setResult(null);
-    fetchAptTrades(location.latitude, location.longitude, ym, undefined)
+    const run = periodMode
+      ? fetchAptTradesPeriod(location.latitude, location.longitude, fromYm, toYm)
+      : fetchAptTrades(location.latitude, location.longitude, ym);
+    run
       .then((r) => {
-        if (!cancelled) {
-          setResult(r);
-        }
+        if (!cancelled) setResult(r);
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : '실거래가를 불러오지 못했습니다.'))
-      .finally(() => setLoading(false));
+      .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : '실거래가를 불러오지 못했습니다.'))
+      .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [isOpen, location?.latitude, location?.longitude, ym]);
+  }, [isOpen, mode, location?.latitude, location?.longitude, ym, periodMode, fromYm, toYm]);
 
   if (!isOpen) return null;
+
+  const handleAddressSearch = async () => {
+    setLoading(true);
+    setError('');
+    setResult(null);
+    setCandidates([]);
+    setAddressLabel('');
+    try {
+      const found = await searchAndValidateAddress(address.trim());
+      if (found.length === 0) throw new Error('주소 또는 아파트 이름을 찾지 못했습니다.');
+      setCandidates(found.slice(0, 5));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '검색하지 못했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePickCandidate = async (target: AddressSearchResult) => {
+    setCandidates([]);
+    setLoading(true);
+    setError('');
+    setAddressLabel(target.formattedAddress || target.displayName);
+    try {
+      setResult(
+        periodMode
+          ? await fetchAptTradesPeriod(target.latitude, target.longitude, fromYm, toYm)
+          : await fetchAptTrades(target.latitude, target.longitude, ym)
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '실거래가를 불러오지 못했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
@@ -59,7 +107,11 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
             <div className="min-w-0">
               <h3 className="text-base font-bold text-white">아파트 실거래가</h3>
               <p className="text-xs text-slate-400 truncate max-w-[240px]">
-                {mode === 'map' ? '지도에서 선택한 위치' : '현재 위치'}
+                {mode === 'map'
+                  ? '지도에서 선택한 위치'
+                  : mode === 'current'
+                    ? location?.address || '현재 위치'
+                    : addressLabel || '주소로 조회'}
               </p>
             </div>
           </div>
@@ -68,21 +120,84 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
           </button>
         </div>
 
-        <div className="mt-3 flex gap-2 items-end shrink-0">
-          <label className="flex-1 text-xs text-slate-400">
-            거래 연월
+        {mode === 'address' && (
+          <div className="mt-3 flex gap-2 shrink-0">
+            <label className="flex-1 text-xs text-slate-400">
+              주소 또는 아파트 이름
+              <input
+                aria-label="실거래가 조회 주소 또는 아파트 이름"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="예: 인왕산아이파크, 검단구 불로동"
+                className="mt-1 w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </label>
+            <button
+              onClick={handleAddressSearch}
+              disabled={loading}
+              className="self-end w-24 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-bold transition"
+            >
+              {loading ? '검색 중' : '주소 검색'}
+            </button>
+          </div>
+        )}
+
+        {candidates.length > 0 && (
+          <div className="mt-2 shrink-0" role="list" aria-label="검색 결과">
+            {candidates.map((c, i) => (
+              <button
+                key={`${c.latitude}-${c.longitude}-${i}`}
+                onClick={() => handlePickCandidate(c)}
+                className="w-full mb-1 p-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 text-left text-xs text-slate-200 truncate"
+              >
+                {c.formattedAddress || c.displayName}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-3 shrink-0">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs text-slate-400">{periodMode ? '거래 기간' : '거래 연월'}</span>
+            <button
+              onClick={() => setPeriodMode((p) => !p)}
+              className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 transition"
+            >
+              <CalendarRange className="w-3.5 h-3.5" />
+              {periodMode ? '단일 월' : '기간 설정'}
+            </button>
+          </div>
+          {periodMode ? (
+            <div className="flex items-center gap-2">
+              <input
+                aria-label="검색 시작 월"
+                inputMode="numeric"
+                value={fromYm}
+                onChange={(e) => setFromYm(cleanYm(e.target.value))}
+                placeholder="시작 YYYYMM"
+                className="flex-1 min-w-0 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <span className="text-slate-500">~</span>
+              <input
+                aria-label="검색 종료 월"
+                inputMode="numeric"
+                value={toYm}
+                onChange={(e) => setToYm(cleanYm(e.target.value))}
+                placeholder="끝 YYYYMM"
+                className="flex-1 min-w-0 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          ) : (
             <input
               aria-label="거래 연월"
               inputMode="numeric"
               value={ym}
-              onChange={(e) => setYm(String(e.target.value).replace(/[^0-9]/g).padStart(6, '0').slice(0, 6))}
+              onChange={(e) => setYm(cleanYm(e.target.value))}
               placeholder="YYYYMM"
-              className="mt-1 w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
-          </label>
-          {mode === 'current' && loading && (
-            <span className="pb-2.5 text-[11px] text-emerald-300">조회 중...</span>
           )}
+          {loading && <span className="mt-1 inline-block text-[11px] text-emerald-300">조회 중...</span>}
         </div>
 
         {result && (
@@ -96,7 +211,7 @@ export const AptTradesModal: React.FC<AptTradesModalProps> = ({ isOpen, mode, lo
 
         <div className="mt-3 overflow-y-auto flex-1 min-h-0">
           {result && result.items.length === 0 && (
-            <p className="text-xs text-slate-400 text-center py-6">해당 월의 실거래가가 없습니다.</p>
+            <p className="text-xs text-slate-400 text-center py-6">해당 기간의 실거래가가 없습니다.</p>
           )}
           {result && result.items.length > 0 && (
             <>

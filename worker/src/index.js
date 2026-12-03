@@ -113,7 +113,9 @@ export default {
     if (!/^\d{5}$/.test(lawdCd)) return json({ error: 'lawdCd must be 5 digits' }, 400);
     if (!env.DATA_GO_KR_KEY) return json({ error: 'server key not configured' }, 500);
 
-    const cacheKey = `v15:${lawdCd}:${ym}`;
+    // 기간 조회는 exact=1로 월별 폴백을 끄고 요청한 달만 반환한다
+    const exact = url.searchParams.get('exact') === '1';
+    const cacheKey = `v16:${exact ? 'x' : 'f'}:${lawdCd}:${ym}`;
     const hit = cache.get(cacheKey);
     if (hit && Date.now() - hit.ts < CACHE_TTL_MS) return json(hit.data);
 
@@ -145,7 +147,7 @@ export default {
     let items = await fetchMonth(ym);
     let finalYm = ym;
 
-    if (items.length === 0) {
+    if (items.length === 0 && !exact) {
       const [y, m] = [Number(ym.slice(0, 4)), Number(ym.slice(4, 6))];
       for (let i = 1; i <= 60; i++) {
         let py = y, pm = m - i;

@@ -1,5 +1,5 @@
 import type { LocationData, SavedPlace } from './types/location';
-import { getEnvNumber } from './utils/env';
+import { getEnvNumber, getEnvString } from './utils/env';
 
 /**
  * 고스트 모드 (개발 전용 기능)
@@ -14,6 +14,70 @@ import { getEnvNumber } from './utils/env';
  *   - GPS 측정 실패 시 기본 좌표(서울시청) 폴백
  */
 export const GHOST_MODE = import.meta.env.VITE_GHOST_MODE === '1';
+
+/**
+ * VWorld(공간정보 오픈플랫폼) 인증키
+ *
+ * 미설정 시 아래의 OSM 기반 기본 타일로 폴백합니다.
+ * 발급: https://www.vworld.kr → 오픈API → 인증키 신청 (무료, 즉시 발급)
+ */
+export const VWORLD_TILE_KEY = getEnvString('VITE_VWORLD_TILE_KEY', '');
+
+export interface TileLayerConfig {
+  url: string;
+  minZoom: number;
+  maxZoom: number;
+  attribution: string;
+  isVWorld: boolean;
+}
+
+export const OSM_FALLBACK_TILE_LAYER: TileLayerConfig = {
+  url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+  minZoom: 0,
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  isVWorld: false,
+};
+
+/**
+ * 경로 순서는 반드시 `{z}/{y}/{x}` 입니다. VWorld의 tileRow/tileCol이 각각
+ * Google 인덱스 Y/X라 Leaflet의 {y}/{x}에 대응하지만, 관례대로
+ * `{z}/{x}/{y}`로 바꾸면 404가 되고 지도가 깨집니다. Base 레이어는 zoom 6~19.
+ */
+export function buildBaseTileLayer(key: string): TileLayerConfig {
+  if (!key) return OSM_FALLBACK_TILE_LAYER;
+  return {
+    url: `https://api.vworld.kr/req/wmts/1.0.0/${key}/Base/{z}/{y}/{x}.png`,
+    minZoom: 6,
+    maxZoom: 19,
+    attribution: '공간정보 오픈플랫폼(브이월드) · 국토교통부',
+    isVWorld: true,
+  };
+}
+
+/** 앱 내 설정에서 입력한 키가 이 빌드타임 값보다 우선한다 */
+export const BASE_TILE_LAYER = buildBaseTileLayer(VWORLD_TILE_KEY);
+
+/**
+ * 지도에 실제로 쓸 베이스 레이어를 고른다.
+ * 저장 기록이 없을 때만 빌드타임 키를 쓰고, 기록이 있으면 저장 키를 따른다.
+ * 만료로 키가 비면 OSM으로 폴백한다 — 빌드타임 키로 되돌아가면
+ * 만료 배지와 실제 타일이 어긋나고, 보통 두 키가 같아 타일만 깨진다.
+ */
+export function resolveBaseTileLayer(userKey: string, hasUserRecord: boolean): TileLayerConfig {
+  return hasUserRecord ? buildBaseTileLayer(userKey) : BASE_TILE_LAYER;
+}
+
+/** 공공데이터포털 인증키는 Worker 시크릿에만 있다 — 앱은 이 공개 URL만 호출한다 */
+export const APT_TRADES_PROXY_URL =
+  'https://gps-apt-trades.gps-apt-trades-api.workers.dev/api/apt-trades';
+
+export const VWORLD_KEY_EXPIRY_WARN_DAYS = 14;
+
+export const VWORLD_LINKS = {
+  portal: 'https://www.vworld.kr/v4po_main.do',
+  signup: 'https://www.vworld.kr/v4po_usrcla_a002.do',
+} as const;
 
 /**
  * GPS 정확도 임계값 (미터)

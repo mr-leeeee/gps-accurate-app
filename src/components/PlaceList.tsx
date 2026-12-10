@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
   Search,
   MapPin,
@@ -10,7 +10,8 @@ import {
   Upload,
   Undo2,
 } from 'lucide-react';
-import type { SavedPlace } from '../types/location';
+import type { SavedPlace, LocationData } from '../types/location';
+import { calculateHaversineDistance } from '../services/routeService';
 import { PlaceItem } from './PlaceItem';
 
 interface PlaceListProps {
@@ -29,6 +30,7 @@ interface PlaceListProps {
   onImportBackup?: (json: string) => boolean;
   onExportBackup?: () => Promise<void>;
   trashCount?: number;
+  currentLocation?: LocationData | null;
 }
 
 export const PlaceList: React.FC<PlaceListProps> = ({
@@ -47,8 +49,11 @@ export const PlaceList: React.FC<PlaceListProps> = ({
   onImportBackup,
   onExportBackup,
   trashCount = 0,
+  currentLocation = null,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortMode, setSortMode] = useState<'newest' | 'name' | 'distance'>('newest');
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredPlaces = places.filter(
@@ -57,6 +62,44 @@ export const PlaceList: React.FC<PlaceListProps> = ({
       p.originalAddress.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (p.memo && p.memo.toLowerCase().includes(searchQuery.toLowerCase()))
   );
+
+  const allTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of places) {
+      for (const t of p.tags ?? []) {
+        counts.set(t, (counts.get(t) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))
+      .map(([tag]) => tag);
+  }, [places]);
+
+  const tagFilteredPlaces = selectedTag
+    ? filteredPlaces.filter((p) => (p.tags ?? []).includes(selectedTag))
+    : filteredPlaces;
+
+  const sortedPlaces = [...tagFilteredPlaces].sort((a, b) => {
+    if (sortMode === 'name') {
+      return a.customName.localeCompare(b.customName, 'ko');
+    }
+    if (sortMode === 'distance' && currentLocation) {
+      const da = calculateHaversineDistance(
+        currentLocation.latitude,
+        currentLocation.longitude,
+        a.latitude,
+        a.longitude
+      );
+      const db = calculateHaversineDistance(
+        currentLocation.latitude,
+        currentLocation.longitude,
+        b.latitude,
+        b.longitude
+      );
+      return da - db;
+    }
+    return 0;
+  });
 
   const handlePickBackupFile = () => {
     fileInputRef.current?.click();
@@ -82,6 +125,16 @@ export const PlaceList: React.FC<PlaceListProps> = ({
   const handleClearAll = () => {
     if (window.confirm('모든 장소를 휴지통으로 옮기시겠습니까?\n휴지통에서 되돌릴 수 있습니다.')) {
       onClearAllPlaces();
+    }
+  };
+
+  const handleDeleteOne = (place: SavedPlace) => {
+    if (
+      window.confirm(
+        `'${place.customName}'을(를) 삭제할까요?\n휴지통에서 되돌릴 수 있습니다.`
+      )
+    ) {
+      onDeletePlace(place.id);
     }
   };
 
@@ -200,11 +253,67 @@ export const PlaceList: React.FC<PlaceListProps> = ({
         </div>
       )}
 
+      {/* 정렬 방식 */}
+      {places.length > 1 && (
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[11px] text-slate-400">
+            {sortedPlaces.length}개{searchQuery ? ' 검색됨' : ''}
+          </span>
+          <select
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as 'newest' | 'name' | 'distance')}
+            aria-label="장소 정렬 방식"
+            className="px-2 py-1.5 rounded-lg bg-slate-900/70 border border-slate-700 text-slate-200 text-[11px] focus:outline-none focus:border-blue-500"
+          >
+            <option value="newest">최신순</option>
+            <option value="name">이름순</option>
+            <option value="distance" disabled={!currentLocation}>
+              거리순{currentLocation ? '' : ' (위치 필요)'}
+            </option>
+          </select>
+        </div>
+      )}
+
+      {/* 태그 필터 */}
+      {allTags.length > 0 && (
+        <div
+          className="flex gap-1.5 mb-2 overflow-x-auto pb-1"
+          role="group"
+          aria-label="태그 필터"
+        >
+          <button
+            onClick={() => setSelectedTag(null)}
+            aria-pressed={selectedTag === null}
+            className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition active:scale-95 ${
+              selectedTag === null
+                ? 'bg-blue-600 border-blue-500 text-white'
+                : 'bg-slate-900/70 border-slate-700 text-slate-300 hover:border-slate-500'
+            }`}
+          >
+            전체
+          </button>
+          {allTags.map((tag) => (
+            <button
+              key={tag}
+              onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
+              aria-pressed={selectedTag === tag}
+              className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition active:scale-95 ${
+                selectedTag === tag
+                  ? 'bg-blue-600 border-blue-500 text-white'
+                  : 'bg-slate-900/70 border-slate-700 text-slate-300 hover:border-slate-500'
+              }`}
+            >
+              #{tag}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* 장소 목록 렌더링 */}
       <div role="list" aria-label="저장된 장소 목록">
-        {filteredPlaces.length > 0 ? (
+        {sortedPlaces.length > 0 ? (
           <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
-            {filteredPlaces.map((place) => (
+            {sortedPlaces.map((place) => (
               <div role="listitem" key={place.id}>
                 <PlaceItem
                   place={place}
@@ -212,7 +321,7 @@ export const PlaceList: React.FC<PlaceListProps> = ({
                   onSelect={() => onSelectPlace(place)}
                   onNavigate={() => onNavigatePlace(place)}
                   onEdit={() => onEditPlace(place)}
-                  onDelete={() => onDeletePlace(place.id)}
+                  onDelete={() => handleDeleteOne(place)}
                   onShare={() => onSharePlace(place)}
                   onRouteToThis={() => onRouteToPlace?.(place)}
                 />

@@ -3,6 +3,7 @@ import {
   getSavedPlaces,
   savePlace,
   updatePlace,
+  toggleFavorite,
   deletePlace,
   clearAllPlaces,
   getTrash,
@@ -47,6 +48,16 @@ describe('storageService', () => {
     const updated = updatePlace('test-1', '수정된 이름');
     const found = updated.find((p) => p.id === 'test-1');
     expect(found?.customName).toBe('수정된 이름');
+  });
+
+  it('즐겨찾기를 토글해도 장소는 남고 백업에도 포함된다', () => {
+    savePlace(mockPlace);
+    const added = toggleFavorite('test-1');
+    expect(added.find((p) => p.id === 'test-1')?.isFavorite).toBe(true);
+    expect(toggleFavorite('test-1').find((p) => p.id === 'test-1')?.isFavorite).toBe(false);
+
+    const restored = importPlacesFromJSON(exportPlacesToJSON());
+    expect(restored.find((p) => p.id === 'test-1')).toBeDefined();
   });
 
   it('장소 삭제', () => {

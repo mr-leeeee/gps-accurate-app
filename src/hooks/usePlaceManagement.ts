@@ -4,6 +4,7 @@ import {
   getSavedPlaces,
   savePlace,
   updatePlace,
+  toggleFavorite,
   deletePlace,
   clearAllPlaces,
   getTrash,
@@ -15,8 +16,9 @@ import {
   exportPlacesToJSON,
 } from '../services/storageService';
 import { exportBackup } from '../services/backupService';
-import { copyLocationText, shareLocation } from '../services/navigationService';
+import { copyLocationText, shareLocation, openRealdexWithAddress } from '../services/navigationService';
 import { calculateDrivingRoute, formatDistance, formatDuration } from '../services/routeService';
+import { buildDefaultPlaceName } from '../utils/placeName';
 import { logger } from '../utils/logger';
 import { AppError } from '../types/errors';
 
@@ -29,13 +31,14 @@ interface UsePlaceManagementReturn {
   routeCoordinates: [number, number][];
   stopOrders: Record<string, number>;
   isCopied: boolean;
+  isRealdexCopied: boolean;
   setSelectedPlace: (place: SavedPlace | null) => void;
   setEditingPlace: (place: SavedPlace | null) => void;
   setNavigatingPlace: (place: SavedPlace | null) => void;
   setRouteCoordinates: (coords: [number, number][]) => void;
   setStopOrders: (orders: Record<string, number>) => void;
   handleSaveCurrentPlace: (currentLocation: LocationData) => void;
-  handleSaveEditedPlace: (id: string, newName: string, newMemo?: string) => void;
+  handleSaveEditedPlace: (id: string, newName: string, newMemo?: string, newTags?: string[]) => void;
   handleDeletePlace: (id: string) => void;
   handleClearAllPlaces: () => void;
   handleRestorePlace: (id: string) => void;
@@ -45,7 +48,9 @@ interface UsePlaceManagementReturn {
   handleImportBackup: (json: string) => boolean;
   handleExportBackup: () => Promise<void>;
   handleCopyCurrentLocation: (currentLocation: LocationData) => Promise<void>;
+  handleOpenRealdex: (currentLocation: LocationData) => void;
   handleNavigatePlace: (place: SavedPlace) => void;
+  handleToggleFavorite: (id: string) => void;
   handleSharePlace: (place: SavedPlace) => Promise<void>;
   handleAddCustomPlace: (place: SavedPlace) => void;
   handleRouteToPlace: (place: SavedPlace, currentLocation: LocationData) => Promise<void>;
@@ -66,6 +71,7 @@ export function usePlaceManagement({ showToast }: UsePlaceManagementProps): UseP
   const [routeCoordinates, setRouteCoordinates] = useState<[number, number][]>([]);
   const [stopOrders, setStopOrders] = useState<Record<string, number>>({});
   const [isCopied, setIsCopied] = useState<boolean>(false);
+  const [isRealdexCopied, setIsRealdexCopied] = useState<boolean>(false);
 
   useEffect(() => {
     const places = getSavedPlaces();
@@ -83,7 +89,11 @@ export function usePlaceManagement({ showToast }: UsePlaceManagementProps): UseP
     const timeStr = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
     const count = savedPlaces.length + 1;
 
-    const defaultName = `장소 ${count} (${timeStr})`;
+    const defaultName = buildDefaultPlaceName(
+      currentLocation.address,
+      count,
+      timeStr
+    );
 
     const newPlace: SavedPlace = {
       id: 'place_' + Date.now(),
@@ -109,8 +119,8 @@ export function usePlaceManagement({ showToast }: UsePlaceManagementProps): UseP
     setEditingPlace(newPlace);
   }, [savedPlaces.length, showToast]);
 
-  const handleSaveEditedPlace = useCallback((id: string, newName: string, newMemo?: string) => {
-    const updated = updatePlace(id, newName, newMemo);
+  const handleSaveEditedPlace = useCallback((id: string, newName: string, newMemo?: string, newTags?: string[]) => {
+    const updated = updatePlace(id, newName, newMemo, newTags);
     setSavedPlaces(updated);
     showToast('장소 정보가 성공적으로 변경되었습니다.');
   }, [showToast]);
@@ -238,8 +248,34 @@ export function usePlaceManagement({ showToast }: UsePlaceManagementProps): UseP
     }
   }, [showToast]);
 
+  const handleOpenRealdex = useCallback(
+    async (currentLocation: LocationData) => {
+      const target = {
+        name: '현재 측정 위치',
+        latitude: currentLocation.latitude,
+        longitude: currentLocation.longitude,
+        address: currentLocation.address,
+      };
+      // 디버그: 주소 확인
+      console.log('Realdex target:', target);
+      const copied = await openRealdexWithAddress(target);
+      if (copied) {
+        setIsRealdexCopied(true);
+        showToast('주소가 복사됐습니다. Realdex 지도에서 붙여넣으면 해당 단지로 이동합니다.');
+        setTimeout(() => setIsRealdexCopied(false), 4000);
+      } else {
+        showToast('주소 복사 실패. Realdex에서 직접 검색해 주세요.');
+      }
+    },
+    [showToast]
+  );
+
   const handleNavigatePlace = useCallback((place: SavedPlace) => {
     setNavigatingPlace(place);
+  }, []);
+
+  const handleToggleFavorite = useCallback((id: string) => {
+    setSavedPlaces(toggleFavorite(id));
   }, []);
 
   const handleSharePlace = useCallback(async (place: SavedPlace) => {
@@ -305,6 +341,7 @@ export function usePlaceManagement({ showToast }: UsePlaceManagementProps): UseP
     routeCoordinates,
     stopOrders,
     isCopied,
+    isRealdexCopied,
     setSelectedPlace,
     setEditingPlace,
     setNavigatingPlace,
@@ -321,7 +358,9 @@ export function usePlaceManagement({ showToast }: UsePlaceManagementProps): UseP
     handleImportBackup,
     handleExportBackup,
     handleCopyCurrentLocation,
+    handleOpenRealdex,
     handleNavigatePlace,
+    handleToggleFavorite,
     handleSharePlace,
     handleAddCustomPlace,
     handleRouteToPlace,

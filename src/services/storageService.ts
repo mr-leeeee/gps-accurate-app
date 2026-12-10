@@ -68,7 +68,8 @@ export function savePlace(place: SavedPlace): SavedPlace[] {
 export function updatePlace(
   id: string,
   customName: string,
-  memo?: string
+  memo?: string,
+  tags?: string[]
 ): SavedPlace[] {
   try {
     const current = getSavedPlaces();
@@ -78,6 +79,7 @@ export function updatePlace(
           ...item,
           customName: customName.trim() || item.customName,
           memo: memo !== undefined ? memo.trim() : item.memo,
+          tags: tags !== undefined ? tags : item.tags,
         };
       }
       return item;
@@ -86,6 +88,22 @@ export function updatePlace(
     return updated;
   } catch (err) {
     throw new StorageError('장소 수정에 실패했습니다.');
+  }
+}
+
+/**
+ * 즐겨찾기 토글 — 장소 자체는 삭제하지 않는다
+ */
+export function toggleFavorite(id: string): SavedPlace[] {
+  try {
+    const current = getSavedPlaces();
+    const updated = current.map((item) =>
+      item.id === id ? { ...item, isFavorite: !item.isFavorite } : item
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    return updated;
+  } catch {
+    throw new StorageError('즐겨찾기 설정에 실패했습니다.');
   }
 }
 

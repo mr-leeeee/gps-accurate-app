@@ -1,0 +1,3 @@
+name = "gps-apt-trades"
+main = "src/index.js"
+compatibility_date = "2026-11-30"

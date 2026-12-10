@@ -1,4 +1,4 @@
-import { Crosshair, Save, Copy, Check, Compass, ShieldAlert, Sparkles } from 'lucide-react';
+import { Crosshair, Save, Copy, Check, Compass, ShieldAlert, Sparkles, ExternalLink, Building2, Search } from 'lucide-react';
 import type { LocationData } from '../types/location';
 import { getAccuracyInfo } from '../services/locationService';
 
@@ -10,6 +10,10 @@ interface CurrentLocationCardProps {
   onSaveLocation: () => void;
   onCopyLocation: () => void;
   isCopied: boolean;
+  onOpenRealdex: () => void;
+  isRealdexCopied: boolean;
+  onOpenTrades: () => void;
+  onOpenAddressTrades: () => void;
 }
 
 export const CurrentLocationCard: React.FC<CurrentLocationCardProps> = ({
@@ -20,6 +24,10 @@ export const CurrentLocationCard: React.FC<CurrentLocationCardProps> = ({
   onSaveLocation,
   onCopyLocation,
   isCopied,
+  onOpenRealdex,
+  isRealdexCopied,
+  onOpenTrades,
+  onOpenAddressTrades,
 }) => {
   const accuracyInfo = location ? getAccuracyInfo(location.accuracy) : null;
 
@@ -119,6 +127,26 @@ export const CurrentLocationCard: React.FC<CurrentLocationCardProps> = ({
             </div>
           </div>
 
+          {/* 현재 도로명 바로 아래 실거래가 버튼 */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={onOpenTrades}
+              aria-label="현재 위치 실거래가 보기"
+              className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+              실거래가
+            </button>
+            <button
+              onClick={onOpenAddressTrades}
+              aria-label="주소 또는 아파트 이름으로 실거래가 보기"
+              className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-900 border border-slate-700/50 text-slate-200 text-xs font-bold transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              주소·이름 조회
+            </button>
+          </div>
+
           {/* 위도, 경도, 오차범위, 고도 그리드 */}
           <div className="grid grid-cols-2 gap-2">
             {/* 위도/경도 */}
@@ -159,10 +187,30 @@ export const CurrentLocationCard: React.FC<CurrentLocationCardProps> = ({
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold shadow-md transition focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:ring-offset-slate-800"
               >
                 <Save className="w-4 h-4" aria-hidden="true" />
-                장소 목록에 저장
               </button>
             </div>
           </div>
+
+          <button
+            onClick={onOpenRealdex}
+            aria-label="Realdex에서 현재 위치 주변 아파트 실거래가 보기"
+            className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-900/60 hover:bg-slate-900/80 border border-slate-700/40 active:scale-[0.98] transition focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:ring-offset-slate-800"
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <span className="w-7 h-7 shrink-0 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold">
+                R
+              </span>
+              <span className="text-left min-w-0">
+                <span className="block text-xs font-bold text-slate-100">Realdex 실거래가 보기</span>
+                <span className="block text-[11px] text-slate-400 truncate">
+                  {isRealdexCopied
+                    ? '주소 복사됨 — 지도에서 붙여넣으면 해당 단지'
+                    : '현재 위치 주변 아파트 거래 확인'}
+                </span>
+              </span>
+            </span>
+            <ExternalLink className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
+          </button>
         </div>
       ) : (
         /* 위치를 아직 측정하지 않았을 때의 안내 카드 */

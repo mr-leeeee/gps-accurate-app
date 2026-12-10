@@ -111,6 +111,7 @@ export const PlaceItem: React.FC<PlaceItemProps> = ({
               경로
             </button>
           )}
+
         </div>
 
         <div className="flex items-center gap-1">

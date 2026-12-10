@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MapViewer } from './MapViewer';
+import { MapViewer, coverScale } from './MapViewer';
 import type { SavedPlace, LocationData } from '../types/location';
 import type { TileLayerConfig } from '../constants';
 
@@ -96,7 +96,7 @@ describe('MapViewer 빠른 메뉴', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('진행 방향을 표시하고 헤딩업 시 지도를 확대 회전해 빈 공간을 없앤다', () => {
+  it('진행 방향을 표시하고 헤딩업 시 화면 비율에 맞는 최소 배율로 지도를 넓힌다', () => {
     render(
       <MapViewer
         currentLocation={movingLocation}
@@ -115,9 +115,20 @@ describe('MapViewer 빠른 메뉴', () => {
     expect(container.style.transform).toContain('rotate(-90deg)');
     expect(container.style.transform).not.toContain('scale');
 
-    // 지도 영역 자체를 3배로 넓혀(축척은 그대로) 회전 중간 각도에도 빈 공간이 없다
-    expect(container.style.width).toBe('300%');
-    expect(container.style.height).toBe('300%');
+    // jsdom은 크기가 0이라 wrapper 크기를 주고 resize를 발생시킨다 (400x256 → 약 1.89배)
+    Object.defineProperty(container.parentElement!, 'clientWidth', { configurable: true, value: 400 });
+    Object.defineProperty(container.parentElement!, 'clientHeight', { configurable: true, value: 256 });
+    fireEvent(window, new Event('resize'));
+
+    expect(parseFloat(container.style.width)).toBeGreaterThan(100);
+    expect(parseFloat(container.style.width)).toBeLessThan(300);
+  });
+
+  it('회전 커버 배율은 화면 비율에 따라 커지고 3배를 넘지 않는다', () => {
+    expect(coverScale(400, 400)).toBeCloseTo(1.44, 2);
+    expect(coverScale(400, 256)).toBeGreaterThan(1.5);
+    expect(coverScale(4000, 1000)).toBe(3);
+    expect(coverScale(0, 0)).toBe(1);
   });
 
   it('레이어가 지도 → 위성 → 지도 순으로 전환된다', () => {

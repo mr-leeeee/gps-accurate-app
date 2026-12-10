@@ -62,7 +62,7 @@ describe('AptTradesModal', () => {
     expect(screen.getByText('래미안')).toBeDefined();
   });
 
-  it('기간 모드에서는 시작·끝 월 각각을 exact로 조회한다', async () => {
+  it('기간 모드에서는 시작~끝을 12개월 단위로 한 번에 조회한다', async () => {
     render(<AptTradesModal isOpen mode="current" location={location} onClose={vi.fn()} />);
 
     fireEvent.click(screen.getByText('기간 설정'));
@@ -70,9 +70,8 @@ describe('AptTradesModal', () => {
     fireEvent.change(screen.getByLabelText('검색 종료 월'), { target: { value: '2026-02' } });
 
     await waitFor(() =>
-      expect(fetch).toHaveBeenCalledWith(expect.stringContaining('ym=202601&exact=1'), expect.anything())
+      expect(fetch).toHaveBeenCalledWith(expect.stringContaining('from=202601&to=202602'), expect.anything())
     );
-    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('ym=202602&exact=1'), expect.anything());
   });
 
   it('이름 필터로 목록을 좁힌다', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchAptTrades, dedupeLatest } from './aptTradesService';
+import { fetchAptTrades, fetchAptTradesPeriod, dedupeLatest } from './aptTradesService';
 import { APT_TRADES_PROXY_URL } from '../constants';
 
 describe('fetchAptTrades', () => {
@@ -38,6 +38,22 @@ describe('fetchAptTrades', () => {
     expect(out).toHaveLength(2);
     expect(out[0].amount).toBe(2); // 가장 최근(2025-06)이 맨 위
     expect(out[1].amount).toBe(3); // 다른 면적은 유지
+  });
+
+  it('기간 조회는 12개월 단위로 묶어 요청한다', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ regionCode: '28290', regionName: '인천광역시 검단구', items: [] }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // 2025-01 ~ 2026-12 = 24개월 → 2회 요청
+    await fetchAptTradesPeriod(37.5, 127, '202501', '202612');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+    expect(urls[0]).toContain('from=202501&to=202512');
+    expect(urls[1]).toContain('from=202601&to=202612');
   });
 
   it('잘못된 연월은 요청 전에 거부한다', async () => {

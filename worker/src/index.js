@@ -5,6 +5,23 @@ function normalizeUmd(raw) {
   return String(raw || '').replace(/(\d+)(동|로|가)$/, '$2');
 }
 
+/** from~to(포함) 사이의 YYYYMM 목록 */
+function monthRange(from, to) {
+  const list = [];
+  let y = Number(from.slice(0, 4));
+  let m = Number(from.slice(4, 6));
+  const ty = Number(to.slice(0, 4));
+  const tm = Number(to.slice(4, 6));
+  while (y < ty || (y === ty && m <= tm)) {
+    list.push(`${y}${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  return list;
+}
+
+const MAX_PERIOD_MONTHS = 12; // 무료 플랜 서브리퀘스트 50회 제한 안에서 안전
+
 const cache = new Map();
 const regionCache = new Map();
 
@@ -82,7 +99,20 @@ export default {
     }
 
     const ym = url.searchParams.get('ym') || '';
-    if (!/^\d{6}$/.test(ym)) return json({ error: 'ym must be YYYYMM' }, 400);
+    const from = url.searchParams.get('from') || '';
+    const to = url.searchParams.get('to') || '';
+    const period = Boolean(from || to);
+    let periodMonths = null;
+    if (period) {
+      if (!/^\d{6}$/.test(from) || !/^\d{6}$/.test(to)) return json({ error: 'from/to must be YYYYMM' }, 400);
+      if (from > to) return json({ error: 'from must be <= to' }, 400);
+      periodMonths = monthRange(from, to);
+      if (periodMonths.length > MAX_PERIOD_MONTHS) {
+        return json({ error: `period must be <= ${MAX_PERIOD_MONTHS} months` }, 400);
+      }
+    } else if (!/^\d{6}$/.test(ym)) {
+      return json({ error: 'ym must be YYYYMM' }, 400);
+    }
 
     const filterUmd = url.searchParams.get('umdNm') || '';
 
@@ -98,7 +128,7 @@ export default {
       const regionKey = `${lat.toFixed(4)}:${lng.toFixed(4)}`;
       const cachedRegion = regionCache.get(regionKey);
       if (cachedRegion && Date.now() - cachedRegion.ts < CACHE_TTL_MS) {
-        ({ lawdCd, regionName } = cachedRegion);
+        ({ lawdCd, regionName, umdNm: resolvedUmd } = cachedRegion);
       } else {
         try {
           ({ lawdCd, regionName, umdNm: resolvedUmd } = await resolveRegion(lat, lng));
@@ -115,7 +145,9 @@ export default {
 
     // 기간 조회는 exact=1로 월별 폴백을 끄고 요청한 달만 반환한다
     const exact = url.searchParams.get('exact') === '1';
-    const cacheKey = `v16:${exact ? 'x' : 'f'}:${lawdCd}:${ym}`;
+    const cacheKey = period
+      ? `p17:${lawdCd}:${from}:${to}`
+      : `v16:${exact ? 'x' : 'f'}:${lawdCd}:${ym}`;
     const hit = cache.get(cacheKey);
     if (hit && Date.now() - hit.ts < CACHE_TTL_MS) return json(hit.data);
 
@@ -144,19 +176,41 @@ export default {
       return fetchMonthForCode(lawdCd, tryYm);
     }
 
-    let items = await fetchMonth(ym);
+    let items;
     let finalYm = ym;
 
-    if (items.length === 0 && !exact) {
-      const [y, m] = [Number(ym.slice(0, 4)), Number(ym.slice(4, 6))];
-      for (let i = 1; i <= 60; i++) {
-        let py = y, pm = m - i;
-        if (pm <= 0) { py -= 1; pm += 12; }
-        const tryYm = `${py}${String(pm).padStart(2, '0')}`;
-        items = await fetchMonth(tryYm);
-        if (items.length > 0) {
-          finalYm = tryYm;
-          break;
+    if (periodMonths) {
+      // 월별 병렬 조회 (그 달만, 폴백 없음) 후 최신순으로 합친다
+      const perMonth = await Promise.all(
+        periodMonths.map(async (m) => {
+          const monthKey = `m17:${lawdCd}:${m}`;
+          const cachedMonth = cache.get(monthKey);
+          if (cachedMonth && Date.now() - cachedMonth.ts < CACHE_TTL_MS) return cachedMonth.data;
+          try {
+            const list = await fetchMonth(m);
+            cache.set(monthKey, { ts: Date.now(), data: list });
+            return list;
+          } catch {
+            return [];
+          }
+        })
+      );
+      items = perMonth.flat().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      finalYm = to;
+    } else {
+      items = await fetchMonth(ym);
+
+      if (items.length === 0 && !exact) {
+        const [y, m] = [Number(ym.slice(0, 4)), Number(ym.slice(4, 6))];
+        for (let i = 1; i <= 60; i++) {
+          let py = y, pm = m - i;
+          if (pm <= 0) { py -= 1; pm += 12; }
+          const tryYm = `${py}${String(pm).padStart(2, '0')}`;
+          items = await fetchMonth(tryYm);
+          if (items.length > 0) {
+            finalYm = tryYm;
+            break;
+          }
         }
       }
     }
@@ -164,7 +218,7 @@ export default {
     const data = {
       regionCode: lawdCd,
       regionName,
-      umdNm: effectiveUmd || null,
+      umdNm: effectiveUmd || resolvedUmd || null,
       yearMonth: finalYm,
       count: items.length,
       items,

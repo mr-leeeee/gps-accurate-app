@@ -4,6 +4,12 @@ import type { LocationData, SavedPlace } from '../types/location';
 import { type TileLayerConfig } from '../constants';
 import { X, Map, Satellite, Maximize2, Minimize2, Crosshair, Compass, Menu, Star } from 'lucide-react';
 
+/** 회전해도 사각형을 덮는 최소 배율 — 가로세로 비율이 클수록 커진다 (최대 3배) */
+export function coverScale(width: number, height: number): number {
+  if (!width || !height) return 1;
+  return Math.min(3, Math.max(1, (Math.hypot(width, height) / Math.min(width, height)) * 1.02));
+}
+
 interface MapViewerProps {
   currentLocation: LocationData | null;
   savedPlaces: SavedPlace[];
@@ -338,25 +344,43 @@ export const MapViewer: React.FC<MapViewerProps> = ({
   useEffect(() => {
     const map = mapInstanceRef.current;
     const container = mapContainerRef.current;
-    if (!map || !container) return;
+    const wrapper = mapWrapperRef.current;
+    if (!map || !container || !wrapper) return;
 
+    // 축척(보이는 크기)은 그대로 두고, 회전해도 덮는 최소 배율로만 지도 영역을 넓힌다
+    const apply = () => {
+      const k = isHeadingUpActive ? coverScale(wrapper.clientWidth, wrapper.clientHeight) : 1;
+      if (k <= 1) {
+        Object.assign(container.style, { position: '', left: '', top: '', width: '', height: '' });
+      } else {
+        const offset = -50 * (k - 1);
+        Object.assign(container.style, {
+          position: 'absolute',
+          left: `${offset}%`,
+          top: `${offset}%`,
+          width: `${100 * k}%`,
+          height: `${100 * k}%`,
+        });
+      }
+      map.invalidateSize();
+    };
+
+    apply();
+    window.addEventListener('resize', apply);
+    window.addEventListener('orientationchange', apply);
+    return () => {
+      window.removeEventListener('resize', apply);
+      window.removeEventListener('orientationchange', apply);
+    };
+  }, [isHeadingUpActive, isFullscreen]);
+
+  // 회전만 부드럽게 — 헤딩이 바뀔 때마다 지도 크기를 다시 계산하지 않는다
+  useEffect(() => {
+    const container = mapContainerRef.current;
+    if (!container) return;
     container.style.transformOrigin = 'center center';
     container.style.transition = 'transform 0.25s ease-out';
     container.style.transform = isHeadingUpActive ? `rotate(${-heading!}deg)` : 'rotate(0deg)';
-    // 축척(보이는 크기)은 그대로 두고 실제 지도 영역만 3배로 넓힌다 → 회전해도 모서리 빈 공간 없음
-    if (isHeadingUpActive) {
-      Object.assign(container.style, {
-        position: 'absolute',
-        left: '-100%',
-        top: '-100%',
-        width: '300%',
-        height: '300%',
-      });
-    } else {
-      Object.assign(container.style, { position: '', left: '', top: '', width: '', height: '' });
-    }
-    // 크기가 바뀌었으니 넓어진 영역만큼 타일을 다시 계산
-    map.invalidateSize();
   }, [isHeadingUpActive, heading]);
 
   const toggleHeadingUp = () => {

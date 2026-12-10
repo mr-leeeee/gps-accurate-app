@@ -89,6 +89,29 @@ test('좌표로 법정동 코드를 자동 변환해 조회한다', async () => 
   }
 });
 
+test('기간(from~to)은 월별로 조회해 합쳐 반환한다', async () => {
+  const restore = stubFetch();
+  try {
+    const res = await worker.fetch(
+      new Request('https://example.workers.dev/api/apt-trades?lawdCd=28237&from=202501&to=202503'),
+      env
+    );
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(body.count, 3);
+  } finally {
+    restore();
+  }
+});
+
+test('기간이 12개월을 넘으면 400을 반환한다', async () => {
+  const res = await worker.fetch(
+    new Request('https://example.workers.dev/api/apt-trades?lawdCd=28237&from=202401&to=202501'),
+    env
+  );
+  assert.equal(res.status, 400);
+});
+
 test('좌표가 없으면 400을 반환한다', async () => {
   const res = await worker.fetch(
     new Request('https://example.workers.dev/api/apt-trades?ym=202511'),
